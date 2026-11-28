@@ -17,7 +17,7 @@
  *   Khách bấm xác nhận            → POST /dat-hang: tạo đơn thật; phần lưu nháp bị xoá → không có đơn nháp.
  *   Quá DRAFT_MINUTES từ lần sửa cuối mà chưa xác nhận → lịch mỗi phút tạo ĐƠN NHÁP trong Pancake.
  *   Sau đó khách sửa tiếp → cập nhật đơn nháp đó; nhân viên đã xử lý đơn nháp → chờ lại 15 phút rồi tạo nháp mới.
- *   Khách đặt thật sau khi đã có đơn nháp → đơn nháp được ghi chú "KHÁCH ĐÃ ĐẶT THẬT: ĐƠN #…".
+ *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
  *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
  */
 
@@ -170,7 +170,7 @@ async function saveDraft(env, d) {
   }
   await DB.prepare(`INSERT INTO drafts (sid, data, updated_at, state) VALUES (?, ?, ?, 'pending')
     ON CONFLICT(sid) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
-      state = CASE WHEN drafts.state IN ('creating', 'ordered') THEN drafts.state ELSE 'pending' END`).bind(d.sid, data, now).run();
+      state = CASE WHEN drafts.state = 'creating' THEN 'creating' ELSE 'pending' END`).bind(d.sid, data, now).run();
   return { ok: true, luu: true };
 }
 
@@ -187,54 +187,24 @@ async function createDueDrafts(env) {
     try {
       const d = JSON.parse(r.data);
       const o = await pos(env, 'POST', '/orders', orderBody(env, d, true, draftNote(d)));
-      const st = await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating'").bind(String(o.id), r.sid).run();
-      if (!st.meta || st.meta.changes !== 1) {
-        // khách đặt thật đúng lúc đang tạo nháp → ghi chú ngay vào đơn nháp vừa tạo
-        const row = await DB.prepare('SELECT pancake_id FROM drafts WHERE sid = ?').bind(r.sid).first();
-        await markOrdered(env, String(o.id), row && row.pancake_id);
-        await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(r.sid).run();
-      }
+      // nếu khách vừa đặt thật đúng lúc này thì dòng chờ đã bị xoá → câu lệnh không đổi gì, đơn nháp để nhân viên tự xử lý
+      await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating'").bind(String(o.id), r.sid).run();
     } catch (e) {
       await DB.prepare("UPDATE drafts SET state = 'pending' WHERE sid = ? AND state = 'creating'").bind(r.sid).run();
     }
   }
   // dọn: đơn nháp đã tạo quá 30 ngày
-  await DB.prepare("DELETE FROM drafts WHERE (state = 'created' AND updated_at < ?) OR (state = 'ordered' AND updated_at < ?)").bind(now - 30 * 86400000, now - 86400000).run();
-}
-
-async function markOrdered(env, draftId, realId) {
-  try {
-    const old = await pos(env, 'GET', `/orders/${encodeURIComponent(draftId)}`);
-    await pos(env, 'PUT', `/orders/${encodeURIComponent(draftId)}`,
-      { note: `>>> KHÁCH ĐÃ ĐẶT THẬT${realId ? ': ĐƠN #' + realId : ''} <<<\n` + String(old.note || '') });
-  } catch (e) {}
+  await DB.prepare("DELETE FROM drafts WHERE state = 'created' AND updated_at < ?").bind(now - 30 * 86400000).run();
 }
 
 async function placeOrder(env, d) {
+  // Đơn thật luôn là đơn mới, tách riêng với đơn nháp (nhân viên tự đối chiếu).
+  // Xoá phần chờ của khách: chưa quá hạn thì sẽ KHÔNG có đơn nháp; đã có đơn nháp thì giữ nguyên đơn đó.
   const DB = await db(env);
-  let row = null;
-  if (DB && d.sid) {
-    // Khách xác nhận trước hạn → xoá phần chờ, KHÔNG tạo đơn nháp
-    await DB.prepare("DELETE FROM drafts WHERE sid = ? AND state = 'pending'").bind(d.sid).run();
-    row = await DB.prepare('SELECT state, pancake_id FROM drafts WHERE sid = ?').bind(d.sid).first();
-    if (row && row.state === 'creating') {
-      // lịch đang tạo đơn nháp đúng lúc này → báo cho nó biết để tự ghi chú
-      await DB.prepare("UPDATE drafts SET state = 'ordered' WHERE sid = ? AND state = 'creating'").bind(d.sid).run();
-    }
-  }
-  const draftId = row && row.state === 'created' ? row.pancake_id : '';
-  const note = `${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${draftId ? '\n(Khách có đơn nháp trước: #' + draftId + ')' : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
+  const note = `${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await pos(env, 'POST', '/orders', orderBody(env, d, false, note));
-  const id = String(o.id);
-  if (DB && d.sid) {
-    if (draftId) {
-      await markOrdered(env, draftId, id);
-      await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
-    } else if (row && row.state === 'creating') {
-      await DB.prepare("UPDATE drafts SET pancake_id = ? WHERE sid = ? AND state = 'ordered'").bind(id, d.sid).run();
-    }
-  }
-  return { ok: true, order_id: id, total: d.total };
+  return { ok: true, order_id: String(o.id), total: d.total };
 }
 
 async function check(env) {
