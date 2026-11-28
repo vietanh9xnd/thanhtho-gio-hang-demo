@@ -8,8 +8,8 @@
  *   ALLOWED_ORIGINS  (Text)    tên miền landing được phép gửi, cách nhau dấu phẩy
  *   DRAFT_MINUTES    (Text, tuỳ chọn) số phút chờ trước khi tạo đơn nháp, mặc định 15
  *   SOURCE_PARENT    (Text, tuỳ chọn) mã nguồn cha (xem bằng /nguon?don=<mã 1 đơn Webcake>); có thì mỗi đơn
- *                              được gắn nguồn con theo mã trang, ví dụ "TT037-LANDING" (tự tạo nếu chưa có)
- *   SOURCE_FORMAT    (Text, tuỳ chọn) mẫu tên nguồn con, mặc định "{code}-LANDING"
+ *                              được gắn nguồn con theo mã trang, ví dụ "TT037-LP" (tự tạo nếu chưa có)
+ *   SOURCE_FORMAT    (Text, tuỳ chọn) mẫu tên nguồn con, mặc định "{code}-LP"
  *   DRAFT_TAG        (Text, tuỳ chọn) thẻ gắn cho đơn nháp, mặc định "Draft form"
  *   VARIATIONS       (Text, tuỳ chọn) JSON nối sản phẩm landing → mẫu mã Pancake,
  *                              ví dụ {"TT037|ao":"<variation_id>"}; chưa có thì sản phẩm ghi trong ghi chú
@@ -134,23 +134,30 @@ async function orderBody(env, d, abandoned, note) {
   };
   // Chỉ gửi items khi đã nối đủ mọi sản phẩm sang mẫu mã Pancake, tránh đơn thiếu món.
   if (items.length && items.length === d.items.length) body.items = items;
-  const src = await orderSource(env, d.src);
-  if (src) { body.order_sources = String(src.parent); body.account = src.id; body.account_name = src.name; }
+  const src = await orderSource(env, d.src, d.page);
+  if (src) { body.order_sources = String(src.parent); body.account = src.account; body.account_name = src.name; }
+  if (abandoned) body.is_webcake_abandoned_cart = true;              // giống đơn nháp Webcake
   if (abandoned) { const t = await draftTag(env); if (t) body.tags = [t]; }
   return body;
 }
 
 /* ---------- Nguồn đơn: nguồn con (mỗi mã trang 1 nguồn) dưới nguồn cha SOURCE_PARENT ---------- */
 const srcCache = {};
-async function orderSource(env, code) {
+// Pancake hiện tên trang ở cột "Nguồn đơn" bằng cách so account của đơn với custom_id của nguồn con
+// (nguồn Webcake tạo có custom_id = mã trang Webcake). Vì vậy nguồn mình tạo cũng phải có custom_id.
+async function orderSource(env, code, page) {
   if (!env.SOURCE_PARENT || !code) return null;
-  const name = (env.SOURCE_FORMAT || '{code}-LANDING').replace('{code}', code.toUpperCase());
+  const name = (env.SOURCE_FORMAT || '{code}-LP').replace('{code}', code.toUpperCase());
   if (srcCache[name]) return srcCache[name];
   try {
     const list = await pos(env, 'GET', '/order_source');
-    let s = (Array.isArray(list) ? list : []).find(x => String(x.parent_id) === String(env.SOURCE_PARENT) && (x.name === name || x.alias_name === name));
-    if (!s) s = await pos(env, 'POST', '/order_source', { order_sources: { name, parent_id: Number(env.SOURCE_PARENT) || env.SOURCE_PARENT } });
-    return (srcCache[name] = { parent: env.SOURCE_PARENT, id: s.id, name });
+    let s = (Array.isArray(list) ? list : []).find(x => String(x.parent_id) === String(env.SOURCE_PARENT) && (x.name === name || x.alias_name === name) && x.custom_id);
+    if (!s) {
+      const link = String(page || '').replace(/\?[^#]*/, '');
+      s = await pos(env, 'POST', '/order_source', { order_sources: {
+        name, parent_id: Number(env.SOURCE_PARENT) || env.SOURCE_PARENT, custom_id: crypto.randomUUID(), link: link || null } });
+    }
+    return (srcCache[name] = { parent: env.SOURCE_PARENT, account: String(s.custom_id || s.id), name });
   } catch (e) { return null; }                                   // lỗi nguồn đơn không được chặn đơn
 }
 
