@@ -474,7 +474,7 @@ function readForm(){
 }
 function payload(f){
   return Object.assign({}, f, {
-    session: sessionId(), page: location.href.slice(0, 200),
+    session: sessionId(), src: cur, page: location.href.slice(0, 200),
     items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
   });
 }

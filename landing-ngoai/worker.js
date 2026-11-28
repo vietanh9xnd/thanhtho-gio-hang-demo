@@ -7,6 +7,10 @@
  *   SHOP_ID          (Text)    mã shop – mở https://<worker>/kiem-tra để xem nếu chưa biết
  *   ALLOWED_ORIGINS  (Text)    tên miền landing được phép gửi, cách nhau dấu phẩy
  *   DRAFT_MINUTES    (Text, tuỳ chọn) số phút chờ trước khi tạo đơn nháp, mặc định 15
+ *   SOURCE_PARENT    (Text, tuỳ chọn) mã nguồn cha (xem bằng /nguon?don=<mã 1 đơn Webcake>); có thì mỗi đơn
+ *                              được gắn nguồn con theo mã trang, ví dụ "TT037-LANDING" (tự tạo nếu chưa có)
+ *   SOURCE_FORMAT    (Text, tuỳ chọn) mẫu tên nguồn con, mặc định "{code}-LANDING"
+ *   DRAFT_TAG        (Text, tuỳ chọn) thẻ gắn cho đơn nháp, mặc định "Draft form"
  *   VARIATIONS       (Text, tuỳ chọn) JSON nối sản phẩm landing → mẫu mã Pancake,
  *                              ví dụ {"TT037|ao":"<variation_id>"}; chưa có thì sản phẩm ghi trong ghi chú
  *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
@@ -19,6 +23,7 @@
  *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
  *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
+ *   GET /nguon?don=9754: xem nguồn đơn của shop và của đơn 9754 (để điền SOURCE_PARENT).
  */
 
 const API = 'https://pos.pages.fm/api/v1';
@@ -46,6 +51,7 @@ export default {
 
     try {
       if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
+      if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don')));
       if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
       if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return reply({ ok: false, error: 'Worker chưa cài PANCAKE_API_KEY / SHOP_ID' }, 500);
@@ -84,7 +90,7 @@ function clean(b) {
   const sid = str(b.session, 40);
   return {
     name: str(b.full_name, 80), phone, address: str(b.address, 300), note: str(b.note, 500),
-    sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), items, sub, ship, total: sub + ship
+    sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), src: str(b.src, 20).replace(/[^A-Za-z0-9_-]/g, ''), items, sub, ship, total: sub + ship
   };
 }
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
@@ -108,7 +114,7 @@ async function pos(env, method, path, body) {
   return j.data || j;
 }
 
-function orderBody(env, d, abandoned, note) {
+async function orderBody(env, d, abandoned, note) {
   let map = {};
   try { map = env.VARIATIONS ? JSON.parse(env.VARIATIONS) : {}; } catch (e) {}
   const items = d.items.map(i => {
@@ -128,7 +134,55 @@ function orderBody(env, d, abandoned, note) {
   };
   // Chỉ gửi items khi đã nối đủ mọi sản phẩm sang mẫu mã Pancake, tránh đơn thiếu món.
   if (items.length && items.length === d.items.length) body.items = items;
+  const src = await orderSource(env, d.src);
+  if (src) { body.order_sources = String(src.parent); body.account = src.id; body.account_name = src.name; }
+  if (abandoned) { const t = await draftTag(env); if (t) body.tags = [t]; }
   return body;
+}
+
+/* ---------- Nguồn đơn: nguồn con (mỗi mã trang 1 nguồn) dưới nguồn cha SOURCE_PARENT ---------- */
+const srcCache = {};
+async function orderSource(env, code) {
+  if (!env.SOURCE_PARENT || !code) return null;
+  const name = (env.SOURCE_FORMAT || '{code}-LANDING').replace('{code}', code.toUpperCase());
+  if (srcCache[name]) return srcCache[name];
+  try {
+    const list = await pos(env, 'GET', '/order_source');
+    let s = (Array.isArray(list) ? list : []).find(x => String(x.parent_id) === String(env.SOURCE_PARENT) && (x.name === name || x.alias_name === name));
+    if (!s) s = await pos(env, 'POST', '/order_source', { order_sources: { name, parent_id: Number(env.SOURCE_PARENT) || env.SOURCE_PARENT } });
+    return (srcCache[name] = { parent: env.SOURCE_PARENT, id: s.id, name });
+  } catch (e) { return null; }                                   // lỗi nguồn đơn không được chặn đơn
+}
+
+/* ---------- Thẻ cho đơn nháp (mặc định thẻ "Draft form" giống Webcake) ---------- */
+let tagCache;
+async function draftTag(env) {
+  const want = env.DRAFT_TAG || 'Draft form';
+  if (tagCache !== undefined) return tagCache;
+  try {
+    const list = await pos(env, 'GET', '/orders/tags');
+    const t = (Array.isArray(list) ? list : []).find(x => String(x.name).toLowerCase() === want.toLowerCase());
+    tagCache = t ? { id: t.id, name: t.name } : null;
+  } catch (e) { tagCache = null; }
+  return tagCache;
+}
+
+/* ---------- /nguon: xem nguồn đơn của shop + nguồn của 1 đơn có sẵn (để biết SOURCE_PARENT) ---------- */
+async function sources(env, orderId) {
+  if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return { ok: false, error: 'Chưa cài PANCAKE_API_KEY / SHOP_ID' };
+  const out = { ok: true, source_parent_dang_cai: env.SOURCE_PARENT || '(chưa cài)' };
+  if (orderId && /^\d{1,12}$/.test(orderId)) {
+    try {
+      const o = await pos(env, 'GET', `/orders/${orderId}`);
+      out.don = { id: o.id, order_sources: o.order_sources, order_sources_name: o.order_sources_name, account: o.account, account_name: o.account_name,
+        page_id: o.page_id, ads_source: o.ads_source, link: o.link, tags: (o.tags || []).map(t => t.name || t) };
+    } catch (e) { out.don = 'Không đọc được đơn: ' + e.message; }
+  }
+  try {
+    const list = await pos(env, 'GET', '/order_source');
+    out.nguon = (Array.isArray(list) ? list : []).map(x => ({ id: x.id, name: x.alias_name || x.name, parent_id: x.parent_id }));
+  } catch (e) { out.nguon = 'Không đọc được danh sách nguồn: ' + e.message; }
+  return out;
 }
 const draftNote = d => `${TAG_DRAFT}\n${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
 
@@ -168,7 +222,7 @@ async function createDueDrafts(env) {
     if (!claim.meta || claim.meta.changes !== 1) continue;      // khách vừa đặt thật / đã có lượt khác xử lý
     try {
       const d = JSON.parse(r.data);
-      const o = await pos(env, 'POST', '/orders', orderBody(env, d, true, draftNote(d)));
+      const o = await pos(env, 'POST', '/orders', await orderBody(env, d, true, draftNote(d)));
       // nếu khách vừa đặt thật đúng lúc này thì dòng chờ đã bị xoá → câu lệnh không đổi gì, đơn nháp để nhân viên tự xử lý
       const st = await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating' AND updated_at = ?").bind(String(o.id), r.sid, r.updated_at).run();
       // khách sửa thêm đúng lúc đang tạo nháp → phần sửa mới bắt đầu chờ lại (có thể thành 1 đơn nháp mới)
@@ -187,7 +241,7 @@ async function placeOrder(env, d) {
   const DB = await db(env);
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
   const note = `${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
-  const o = await pos(env, 'POST', '/orders', orderBody(env, d, false, note));
+  const o = await pos(env, 'POST', '/orders', await orderBody(env, d, false, note));
   return { ok: true, order_id: String(o.id), total: d.total };
 }
 
