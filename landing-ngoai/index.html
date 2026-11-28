@@ -261,7 +261,7 @@ const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
    WORKER_URL: địa chỉ Cloudflare Worker (ví dụ https://thanhtho-don.xxx.workers.dev).
    Để trống = chế độ demo, không gửi đơn đi đâu. */
 const WORKER_URL = 'https://thanhtho-don.dangvietanh1801.workers.dev';
-const DRAFT_KEY = 'thanhtho_draft_id_v1', FORM_KEY = 'thanhtho_form_v1';
+const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
 
 /* ===== TIỆN ÍCH ===== */
@@ -474,9 +474,15 @@ function readForm(){
 }
 function payload(f){
   return Object.assign({}, f, {
-    draft_id: lsGet(DRAFT_KEY) || '', page: location.href.slice(0, 200),
+    session: sessionId(), page: location.href.slice(0, 200),
     items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
   });
+}
+// Mã phiên của khách: giữ trong trình duyệt tới khi đặt hàng xong → Worker biết các lần sửa là của cùng 1 khách
+function sessionId(){
+  let id = lsGet(SESSION_KEY);
+  if (!id) { id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); lsSet(SESSION_KEY, id); }
+  return id;
 }
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
@@ -489,7 +495,7 @@ async function post(path, body, keepalive){
   return j;
 }
 
-/* ----- ĐƠN NHÁP: khách gõ SĐT hợp lệ rồi ngừng gõ → lưu/cập nhật 1 đơn nháp ----- */
+/* ----- ĐƠN NHÁP: khách gõ SĐT hợp lệ → gửi Worker giữ lại; quá 15 phút chưa xác nhận Worker mới tạo đơn nháp ----- */
 let draftTimer = 0, draftBusy = false, draftAgain = false, lastDraft = '', ordering = false;
 function queueDraft(ms){ clearTimeout(draftTimer); draftTimer = setTimeout(sendDraft, ms); }
 async function sendDraft(keepalive){
@@ -502,8 +508,7 @@ async function sendDraft(keepalive){
   if (draftBusy) { draftAgain = true; return; }      // đang gửi thì chờ xong mới gửi tiếp → không tạo 2 nháp
   draftBusy = true;
   try {
-    const j = await post('/nhap', body, keepalive);
-    if (!ordering) lsSet(DRAFT_KEY, j.draft_id);
+    await post('/nhap', body, keepalive);
     lastDraft = key;
   } catch (e) { console.warn('Đơn nháp chưa lưu:', e.message); }
   draftBusy = false;
@@ -526,7 +531,6 @@ async function placeOrder(){
     const old = $('ordErr'); if (old) old.remove();
     // chờ lượt lưu nháp đang chạy (nếu có) để lấy đúng mã đơn nháp
     for (let k = 0; draftBusy && k < 40; k++) await new Promise(r => setTimeout(r, 100));
-    body.draft_id = lsGet(DRAFT_KEY) || '';
     try { orderId = (await post('/dat-hang', body)).order_id; }
     catch (e) {
       ordering = false; btn.disabled = false; btn.textContent = `Xác nhận đặt hàng · ${vnd(t.total)}`;
@@ -541,7 +545,7 @@ async function placeOrder(){
   $('cTitle').textContent = 'Đặt hàng thành công';
   $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;
   $('cSum').style.display = 'none';
-  cart = []; save(); lsSet(DRAFT_KEY, null); lsSet(FORM_KEY, null); lastDraft = ''; ordering = false;
+  cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, null); lastDraft = ''; ordering = false;
   $('again').onclick = () => { $('cart').classList.remove('on'); view = 'cart'; };
 }
 
