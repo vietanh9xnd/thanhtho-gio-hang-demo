@@ -51,7 +51,7 @@ export default {
 
     try {
       if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
-      if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don')));
+      if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don'), url.searchParams.get('ten')));
       if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
       if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return reply({ ok: false, error: 'Worker chưa cài PANCAKE_API_KEY / SHOP_ID' }, 500);
@@ -168,19 +168,24 @@ async function draftTag(env) {
 }
 
 /* ---------- /nguon: xem nguồn đơn của shop + nguồn của 1 đơn có sẵn (để biết SOURCE_PARENT) ---------- */
-async function sources(env, orderId) {
+async function sources(env, orderId, names) {
   if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return { ok: false, error: 'Chưa cài PANCAKE_API_KEY / SHOP_ID' };
   const out = { ok: true, source_parent_dang_cai: env.SOURCE_PARENT || '(chưa cài)' };
   if (orderId && /^\d{1,12}$/.test(orderId)) {
     try {
       const o = await pos(env, 'GET', `/orders/${orderId}`);
       out.don = { id: o.id, order_sources: o.order_sources, order_sources_name: o.order_sources_name, account: o.account, account_name: o.account_name,
-        page_id: o.page_id, ads_source: o.ads_source, link: o.link, tags: (o.tags || []).map(t => t.name || t) };
+        page_id: o.page_id, ads_source: o.ads_source, link: o.link, tags: (o.tags || []).map(t => t.name || t),
+        khac: Object.fromEntries(Object.entries(o).filter(([k]) => /source|account|page|webcake|landing|form|utm|marketer|campaign|ad_id|post_id/i.test(k))) };
     } catch (e) { out.don = 'Không đọc được đơn: ' + e.message; }
   }
   try {
     const list = await pos(env, 'GET', '/order_source');
-    out.nguon = (Array.isArray(list) ? list : []).map(x => ({ id: x.id, name: x.alias_name || x.name, parent_id: x.parent_id }));
+    const arr = Array.isArray(list) ? list : [];
+    // ?ten=TT033,TT037-LANDING → in đầy đủ thông tin của tối đa 3 nguồn đó (để so sánh)
+    const want = (names || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 3);
+    if (want.length) out.chi_tiet = arr.filter(x => want.includes(x.name) || want.includes(x.alias_name));
+    out.nguon = arr.map(x => ({ id: x.id, name: x.alias_name || x.name, parent_id: x.parent_id }));
   } catch (e) { out.nguon = 'Không đọc được danh sách nguồn: ' + e.message; }
   return out;
 }
