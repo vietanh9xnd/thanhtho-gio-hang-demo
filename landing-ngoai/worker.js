@@ -16,7 +16,7 @@
  *   Khách điền form (SĐT hợp lệ) → POST /nhap: chỉ LƯU vào D1, chưa đụng Pancake.
  *   Khách bấm xác nhận            → POST /dat-hang: tạo đơn thật; phần lưu nháp bị xoá → không có đơn nháp.
  *   Quá DRAFT_MINUTES từ lần sửa cuối mà chưa xác nhận → lịch mỗi phút tạo ĐƠN NHÁP trong Pancake.
- *   Sau đó khách sửa tiếp → cập nhật đơn nháp đó; nhân viên đã xử lý đơn nháp → chờ lại 15 phút rồi tạo nháp mới.
+ *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
  *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
  */
@@ -144,33 +144,15 @@ async function db(env) {
 }
 const minutes = env => Math.max(1, parseInt(env.DRAFT_MINUTES, 10) || 15);
 
-// Đơn nháp trong Pancake còn nguyên (Mới + ghi chú nháp) thì mới được sửa / ghi chú tiếp
-async function draftStillOpen(env, id) {
-  try {
-    const o = await pos(env, 'GET', `/orders/${encodeURIComponent(id)}`);
-    return o && Number(o.status) === 0 && String(o.note || '').startsWith(TAG_DRAFT) ? o : null;
-  } catch (e) { if (e.status && e.status >= 500) throw e; return null; }
-}
-
 async function saveDraft(env, d) {
   const DB = await db(env);
   if (!DB || !d.sid) return { ok: true, luu: false };          // chưa cài D1 → bỏ qua nháp, đơn thật vẫn chạy
-  const now = Date.now(), data = JSON.stringify(d);
-  const row = await DB.prepare('SELECT state, pancake_id FROM drafts WHERE sid = ?').bind(d.sid).first();
-  if (row && row.state === 'created' && row.pancake_id) {
-    // Đã có đơn nháp trong Pancake → cập nhật luôn nếu nhân viên chưa xử lý
-    if (await draftStillOpen(env, row.pancake_id)) {
-      await pos(env, 'PUT', `/orders/${encodeURIComponent(row.pancake_id)}`, orderBody(env, d, true, draftNote(d)));
-      await DB.prepare('UPDATE drafts SET data = ?, updated_at = ? WHERE sid = ?').bind(data, now, d.sid).run();
-      return { ok: true, luu: true, cap_nhat_don_nhap: row.pancake_id };
-    }
-    // Nhân viên đã xử lý / huỷ → chờ lại từ đầu để có thể tạo đơn nháp mới
-    await DB.prepare("UPDATE drafts SET data = ?, updated_at = ?, state = 'pending', pancake_id = NULL WHERE sid = ?").bind(data, now, d.sid).run();
-    return { ok: true, luu: true };
-  }
+  // Chỉ lưu vào D1, không bao giờ sửa đơn nháp đã có trong Pancake.
+  // Đã có đơn nháp mà khách sửa tiếp → bắt đầu chờ lại; bỏ dở quá hạn lần nữa thì tạo thêm 1 đơn nháp MỚI.
   await DB.prepare(`INSERT INTO drafts (sid, data, updated_at, state) VALUES (?, ?, ?, 'pending')
     ON CONFLICT(sid) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
-      state = CASE WHEN drafts.state = 'creating' THEN 'creating' ELSE 'pending' END`).bind(d.sid, data, now).run();
+      state = CASE WHEN drafts.state = 'creating' THEN 'creating' ELSE 'pending' END,
+      pancake_id = CASE WHEN drafts.state = 'creating' THEN drafts.pancake_id ELSE NULL END`).bind(d.sid, JSON.stringify(d), Date.now()).run();
   return { ok: true, luu: true };
 }
 
@@ -180,7 +162,7 @@ async function createDueDrafts(env) {
   const now = Date.now();
   // phần "creating" bị kẹt (lỗi giữa chừng) quá 10 phút thì cho thử lại
   await DB.prepare("UPDATE drafts SET state = 'pending' WHERE state = 'creating' AND updated_at < ?").bind(now - (minutes(env) + 10) * 60000).run();
-  const due = await DB.prepare("SELECT sid, data FROM drafts WHERE state = 'pending' AND updated_at < ? LIMIT 20").bind(now - minutes(env) * 60000).all();
+  const due = await DB.prepare("SELECT sid, data, updated_at FROM drafts WHERE state = 'pending' AND updated_at < ? LIMIT 20").bind(now - minutes(env) * 60000).all();
   for (const r of due.results || []) {
     const claim = await DB.prepare("UPDATE drafts SET state = 'creating' WHERE sid = ? AND state = 'pending'").bind(r.sid).run();
     if (!claim.meta || claim.meta.changes !== 1) continue;      // khách vừa đặt thật / đã có lượt khác xử lý
@@ -188,7 +170,9 @@ async function createDueDrafts(env) {
       const d = JSON.parse(r.data);
       const o = await pos(env, 'POST', '/orders', orderBody(env, d, true, draftNote(d)));
       // nếu khách vừa đặt thật đúng lúc này thì dòng chờ đã bị xoá → câu lệnh không đổi gì, đơn nháp để nhân viên tự xử lý
-      await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating'").bind(String(o.id), r.sid).run();
+      const st = await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating' AND updated_at = ?").bind(String(o.id), r.sid, r.updated_at).run();
+      // khách sửa thêm đúng lúc đang tạo nháp → phần sửa mới bắt đầu chờ lại (có thể thành 1 đơn nháp mới)
+      if (!st.meta || st.meta.changes !== 1) await DB.prepare("UPDATE drafts SET state = 'pending', pancake_id = NULL WHERE sid = ? AND state = 'creating'").bind(r.sid).run();
     } catch (e) {
       await DB.prepare("UPDATE drafts SET state = 'pending' WHERE sid = ? AND state = 'creating'").bind(r.sid).run();
     }
