@@ -23,6 +23,7 @@
  *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
  *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
+ *   GET /kho?sp=TT033,TT018-Q: mẫu mã đang bán (màu/size/giá/variation_id) cho landing.
  *   GET /san-pham?tim=TT033: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
  *   GET /nguon?don=9754: xem nguồn đơn của shop và của đơn 9754 (để điền SOURCE_PARENT).
  */
@@ -52,6 +53,7 @@ export default {
 
     try {
       if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
+      if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
       if (url.pathname === '/san-pham' && req.method === 'GET') {
         const r = await products(env, url.searchParams.get('tim') || '');
         if (url.searchParams.get('json')) return reply(r);
@@ -89,7 +91,8 @@ function clean(b) {
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map(i => ({
     code: str(i.code, 20), varId: str(i.varId, 30), product: str(i.product, 120), variant: str(i.variant, 80),
     size: str(i.size, 40), qty: Math.max(1, Math.min(10, parseInt(i.qty, 10) || 1)),
-    price: Math.max(0, Math.min(50000000, parseInt(i.price, 10) || 0)), free: !!i.free
+    price: Math.max(0, Math.min(50000000, parseInt(i.price, 10) || 0)), free: !!i.free, color: str(i.color, 40),
+    parts: (Array.isArray(i.parts) ? i.parts : []).slice(0, 5).map(x => str(x, 40)).filter(x => /^[0-9a-f-]{36}$/i.test(x))
   })).filter(i => i.product);
   const sub = items.reduce((s, i) => s + i.price * i.qty, 0);
   const ship = !items.length || sub >= FREE_SHIP_MIN || items.some(i => i.free) ? 0 : SHIP_FEE;
@@ -102,7 +105,7 @@ function clean(b) {
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
-  return d.items.map(i => `• [${i.code}] ${i.product} – ${i.variant}, ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}`).join('\n') +
+  return d.items.map(i => `• [${i.code}] ${i.product} – ${i.variant}${i.color ? ', ' + i.color : ''}, ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}`).join('\n') +
     `\nTạm tính: ${vnd(d.sub)} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
 }
 
@@ -123,10 +126,29 @@ async function pos(env, method, path, body) {
 async function orderBody(env, d, abandoned, note) {
   let map = {};
   try { map = env.VARIATIONS ? JSON.parse(env.VARIATIONS) : {}; } catch (e) {}
-  const items = d.items.map(i => {
+  // Mẫu mã thật trong kho POS: landing gửi variation_id (parts) cho mỗi món, Worker kiểm tra lại với POS.
+  const ids = [...new Set(d.items.flatMap(i => i.parts))];
+  const pv = {};
+  if (ids.length) {
+    try {
+      const q = ids.map(id => 'variation_ids[]=' + encodeURIComponent(id)).join('&');
+      const list = await pos(env, 'GET', `/products/variations?${q}&page_size=100`);
+      (Array.isArray(list) ? list : []).forEach(v => { if (ids.includes(v.id)) pv[v.id] = v; });
+    } catch (e) {}
+  }
+  const items = []; let allOk = true, discount = 0;
+  for (const i of d.items) {
+    if (i.parts.length && i.parts.every(id => pv[id])) {
+      const sum = i.parts.reduce((s, id) => s + (Number(pv[id].retail_price) || 0), 0);
+      i.parts.forEach(id => items.push({ variation_id: id, product_id: pv[id].product_id, quantity: i.qty }));
+      // Combo (ví dụ "Cả set" = áo + váy) rẻ hơn mua lẻ → phần chênh thành giảm giá (tối đa 25%)
+      const diff = (sum - i.price) * i.qty;
+      if (diff > 0 && diff <= sum * i.qty * 0.25) discount += diff;
+      continue;
+    }
     const vid = map[i.code + '|' + i.varId + '|' + i.size] || map[i.code + '|' + i.varId];
-    return vid ? { variation_id: vid, quantity: i.qty } : null;
-  }).filter(Boolean);
+    if (vid) items.push({ variation_id: vid, quantity: i.qty }); else allOk = false;
+  }
   const body = {
     shop_id: Number(env.SHOP_ID),
     is_abandoned_order: abandoned,
@@ -138,8 +160,8 @@ async function orderBody(env, d, abandoned, note) {
     is_free_shipping: d.ship === 0,
     note
   };
-  // Chỉ gửi items khi đã nối đủ mọi sản phẩm sang mẫu mã Pancake, tránh đơn thiếu món.
-  if (items.length && items.length === d.items.length) body.items = items;
+  // Chỉ gửi items khi mọi món đều nối được sang mẫu mã Pancake, tránh đơn thiếu món (thiếu thì chỉ ghi chú).
+  if (allOk && items.length) { body.items = items; if (discount) body.total_discount = discount; }
   const src = await orderSource(env, d.src, d.page);
   if (src) { body.order_sources = String(src.parent); body.account = src.account; body.account_name = src.name; }
   if (abandoned) body.is_webcake_abandoned_cart = true;              // giống đơn nháp Webcake
@@ -307,4 +329,23 @@ function productsHtml(r, q) {
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kho POS – ${e(q)}</title>
 <style>body{font:14px system-ui,sans-serif;margin:16px;color:#222}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f5f5f5}.n{text-align:right}.id{font:11px monospace;color:#777}.off{opacity:.45}form{margin-bottom:12px}input{padding:6px;font-size:14px}</style></head>
 <body><h2>Mẫu mã trong kho Pancake POS</h2><form><input name="tim" value="${e(q)}" placeholder="Mã hoặc tên SP"> <button>Tìm</button></form>${body}</body></html>`;
+}
+
+/* ---------- /kho?sp=TT033,TT018-Q: mẫu mã đang bán của từng mã SP (landing dùng để hiện màu/size và lấy variation_id) ---------- */
+const stockCache = {};
+async function stock(env, sps) {
+  if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return { ok: false, error: 'Chưa cài PANCAKE_API_KEY / SHOP_ID' };
+  const out = {};
+  for (const sp of sps.split(',').map(x => str(x, 30).toUpperCase()).filter(Boolean).slice(0, 6)) {
+    const c = stockCache[sp];
+    if (c && Date.now() - c.at < 5 * 60000) { out[sp] = c.data; continue; }
+    const list = await pos(env, 'GET', `/products/variations?search=${encodeURIComponent(sp)}&page_size=100`);
+    const data = (Array.isArray(list) ? list : [])
+      .filter(v => v.product && String(v.product.display_id || '').toUpperCase() === sp && !v.is_hidden && !v.is_locked)
+      .map(v => ({ id: v.id, gia: v.retail_price, ton: v.remain_quantity,
+        attrs: Object.fromEntries((v.fields || []).map(f => [String(f.name).trim().toUpperCase(), String(f.value).trim()])) }));
+    stockCache[sp] = { at: Date.now(), data };
+    out[sp] = data;
+  }
+  return { ok: true, sp: out };
 }

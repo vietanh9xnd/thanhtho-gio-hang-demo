@@ -108,6 +108,7 @@ input,textarea{font:inherit}
 .chip small{display:block;color:var(--muted);font-size:11.5px}
 .chip.on{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
 .chip.on small{color:var(--brand)}
+.chip:disabled{opacity:.35;text-decoration:line-through}
 .qty-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0 4px}
 .step{display:inline-flex;border:1px solid #ddd;border-radius:4px;overflow:hidden}
 .step button{width:32px;height:30px;font-size:16px;color:#555}
@@ -210,6 +211,8 @@ input,textarea{font:inherit}
   <div class="sh-body">
     <div class="lbl">Phân loại</div>
     <div class="chips" id="shVars"></div>
+    <div class="lbl" id="shColLbl" hidden>Màu sắc</div>
+    <div class="chips" id="shCols" hidden></div>
     <div class="lbl">Kích cỡ</div>
     <div class="chips" id="shSizes"></div>
     <div class="qty-row">
@@ -254,6 +257,8 @@ const PRODUCTS = {
   TT033:{name:'Set áo ren hoa & chân váy lụa',old:615000,sold:'4.4K',
     imgs:['f9/ba/36/60/5769415a1605d1ae8487a1c8cbb60828c60301a095a339254222cf3e-w:1080-h:1920-l:262505-t:image/jpeg.jpg','7a/b4/f6/1e/b4d76b94f9e5ffad78dc93767c9ec0e5303e0b88471e0edfb129675c-w:1080-h:1920-l:282734-t:image/jpeg.jpg'],
     vars:[{id:'ao',n:'Áo ren hoa',p:430000},{id:'vay',n:'Chân váy lụa',p:390000},{id:'set',n:'Cả set',p:770000,free:true}],
+    /* nối kho Pancake POS: phân loại → mã sản phẩm trong POS (màu/size/mẫu mã lấy trực tiếp từ POS) */
+    pos:{ao:['TT033'], vay:['TT018-Q'], set:['TT033','TT018-Q']},
     desc:'Set áo ren hoa nữ tính phối chân váy lụa mềm.'}
 };
 const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
@@ -275,11 +280,11 @@ const KEY = 'thanhtho_cart_v1';
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { cart = []; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} renderBadge(); }
-function addToCart(code, varId, size, qty){
-  const key = code + '|' + varId + '|' + size;
+function addToCart(code, varId, size, qty, color, parts){
+  const key = code + '|' + varId + '|' + size + '|' + (color || '');
   const ex = cart.find(i => i.key === key);
   if (ex) ex.qty = Math.min(ex.qty + qty, 10);
-  else cart.push({key, code, varId, size, qty});
+  else cart.push({key, code, varId, size, qty, color: color || '', parts: parts || []});
   save();
 }
 function lineInfo(i){ const p = PRODUCTS[i.code], v = p.vars.find(x => x.id === i.varId); return {p, v, total: v.p * i.qty}; }
@@ -357,11 +362,40 @@ function renderPage(){
   window.scrollTo(0, 0);
 }
 
+/* ===== KHO POS: màu/size/mẫu mã thật (qua Worker /kho) ===== */
+const KHO = {};                       // mã SP POS → [{id, gia, attrs:{SIZE, MÀU SẮC…}}]
+const sizeLetter = s => String(s).split(' ')[0].toUpperCase();
+function loadKho(code){
+  const p = PRODUCTS[code];
+  if (!p.pos || !WORKER_URL) return Promise.resolve();
+  const sps = [...new Set(Object.values(p.pos).flat())].filter(sp => !KHO[sp]);
+  if (!sps.length) return Promise.resolve();
+  return fetch(WORKER_URL.replace(/\/$/, '') + '/kho?sp=' + encodeURIComponent(sps.join(',')))
+    .then(r => r.json()).then(j => { if (j.ok) Object.assign(KHO, j.sp); }).catch(() => {});
+}
+// Lựa chọn hiện tại → các thuộc tính khả dụng (màu, size) theo kho POS
+function posInfo(code, varId){
+  const p = PRODUCTS[code], sps = p.pos && p.pos[varId];
+  if (!sps || !sps.every(sp => KHO[sp] && KHO[sp].length)) return null;
+  const colorKey = vs => Object.keys((vs[0] || {}).attrs || {}).find(k => k !== 'SIZE');
+  const colors = [...new Set(sps.flatMap(sp => { const k = colorKey(KHO[sp]); return k ? KHO[sp].map(v => v.attrs[k]) : []; }))];
+  const sizes = SIZES.filter(s => sps.every(sp => KHO[sp].some(v => String(v.attrs.SIZE || '').toUpperCase() === sizeLetter(s))));
+  return {sps, colors, sizes, colorKey};
+}
+function resolveParts(code, varId, size, color){
+  const info = posInfo(code, varId);
+  if (!info) return [];
+  const ids = info.sps.map(sp => { const k = info.colorKey(KHO[sp]);
+    const v = KHO[sp].find(x => String(x.attrs.SIZE || '').toUpperCase() === sizeLetter(size) && (!k || x.attrs[k] === color));
+    return v && v.id; });
+  return ids.every(Boolean) ? ids : [];
+}
+
 /* ===== BẢNG CHỌN PHÂN LOẠI ===== */
-let sh = {code:null, mode:'add', varId:null, size:null, qty:1};
+let sh = {code:null, mode:'add', varId:null, size:null, color:null, qty:1};
 function openSheet(code, mode){
   const p = PRODUCTS[code];
-  sh = {code, mode, varId: p.vars.length === 1 ? p.vars[0].id : null, size:null, qty:1};
+  sh = {code, mode, varId: p.vars.length === 1 ? p.vars[0].id : null, size:null, color:null, qty:1};
   $('shImg').src = IMG(p.imgs[0]);
   $('shVars').innerHTML = p.vars.map(v => `<button class="chip" data-v="${v.id}">${esc(v.n)}<small>${vnd(v.p)}${v.free?' · miễn ship':''}</small></button>`).join('');
   $('shSizes').innerHTML = SIZES.map(s => `<button class="chip" data-s="${s}">${s}</button>`).join('');
@@ -371,24 +405,36 @@ function openSheet(code, mode){
   $('shErr').textContent = '';
   syncSheet();
   $('ov').classList.add('on'); $('sheet').classList.add('on');
+  loadKho(code).then(() => { if (sh.code === code) syncSheet(); });
 }
 function syncSheet(){
   const p = PRODUCTS[sh.code], v = p.vars.find(x => x.id === sh.varId);
+  const info = v ? posInfo(sh.code, sh.varId) : null;
+  // màu (chỉ khi mẫu mã POS có màu)
+  const cols = info ? info.colors : [];
+  if (!cols.includes(sh.color)) sh.color = null;
+  $('shColLbl').hidden = $('shCols').hidden = !cols.length;
+  $('shCols').innerHTML = cols.map(c => `<button class="chip${c === sh.color ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('shCols').querySelectorAll('.chip').forEach(b => b.onclick = () => { sh.color = b.dataset.c; syncSheet(); });
+  // size: khoá size POS không có
+  const okSizes = info ? info.sizes : SIZES;
+  if (sh.size && !okSizes.includes(sh.size)) sh.size = null;
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   $('shOld').innerHTML = `<s>${vnd(p.old)}</s> · ${esc(p.name)}`;
-  $('shSel').textContent = [v && v.n, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
+  $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
-  $('shSizes').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.s === sh.size));
+  $('shSizes').querySelectorAll('.chip').forEach(b => { b.classList.toggle('on', b.dataset.s === sh.size); b.disabled = !okSizes.includes(b.dataset.s); });
   $('qVal').textContent = sh.qty;
   $('qMinus').disabled = sh.qty <= 1; $('qPlus').disabled = sh.qty >= 10;
-  if (v && sh.size) $('shErr').textContent = '';
+  if (v && sh.size && (!cols.length || sh.color)) $('shErr').textContent = '';
 }
 $('qMinus').onclick = () => { sh.qty = Math.max(1, sh.qty - 1); syncSheet(); };
 $('qPlus').onclick = () => { sh.qty = Math.min(10, sh.qty + 1); syncSheet(); };
 $('shOk').onclick = () => {
   if (!sh.varId) return $('shErr').textContent = 'Vui lòng chọn phân loại';
+  if (!$('shCols').hidden && !sh.color) return $('shErr').textContent = 'Vui lòng chọn màu';
   if (!sh.size) return $('shErr').textContent = 'Vui lòng chọn size';
-  addToCart(sh.code, sh.varId, sh.size, sh.qty);
+  addToCart(sh.code, sh.varId, sh.size, sh.qty, sh.color, resolveParts(sh.code, sh.varId, sh.size, sh.color));
   closeAll();
   if (sh.mode === 'buy') { openCart('checkout'); }
   else { renderBadge(true); toast('✓', 'Đã thêm vào giỏ hàng'); }
@@ -435,7 +481,7 @@ function renderCart(){
         <img src="${IMG(p.imgs[0])}" alt="">
         <div class="info">
           <div class="nm">${esc(p.name)}</div>
-          <div class="var">${esc(v.n)} · Size ${esc(i.size)}</div>
+          <div class="var">${esc(v.n)}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
           <div class="src">/${i.code} · ${vnd(v.p)}/sp${v.free?' · miễn ship':''}</div>
           <div class="bot">
             <span class="pr">${vnd(total)}</span>
@@ -461,7 +507,7 @@ function renderCart(){
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form"><h3>Phương thức thanh toán</h3><div class="cod">💵 Thanh toán khi nhận hàng (COD)</div></div>
-      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map(i => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(p.name)} — ${esc(v.n)}, ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b></div>`; }).join('')}</div>`;
+      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map(i => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(p.name)} — ${esc(v.n)}${i.color ? ', ' + esc(i.color) : ''}, ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
@@ -475,7 +521,7 @@ function readForm(){
 function payload(f){
   return Object.assign({}, f, {
     session: sessionId(), src: cur, page: location.href.slice(0, 200),
-    items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
+    items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, color:i.color||'', parts:i.parts||[], size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
   });
 }
 // Mã phiên của khách: giữ trong trình duyệt tới khi đặt hàng xong → Worker biết các lần sửa là của cùng 1 khách
@@ -539,7 +585,7 @@ async function placeOrder(){
     }
   }
   const txt = `Khách: ${f.full_name} · ${f.phone_number}\nĐ/c: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
-    body.items.map(i => `• [${i.code}] ${i.product} — ${i.variant}, ${i.size} × ${i.qty} = ${vnd(i.price*i.qty)}`).join('\n') +
+    body.items.map(i => `• [${i.code}] ${i.product} — ${i.variant}${i.color ? ", " + i.color : ""}, ${i.size} × ${i.qty} = ${vnd(i.price*i.qty)}`).join('\n') +
     `\n\nTạm tính: ${vnd(t.sub)}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
