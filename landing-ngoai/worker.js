@@ -23,6 +23,7 @@
  *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
  *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
+ *   GET /san-pham?tim=TT033: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
  *   GET /nguon?don=9754: xem nguồn đơn của shop và của đơn 9754 (để điền SOURCE_PARENT).
  */
 
@@ -51,6 +52,11 @@ export default {
 
     try {
       if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
+      if (url.pathname === '/san-pham' && req.method === 'GET') {
+        const r = await products(env, url.searchParams.get('tim') || '');
+        if (url.searchParams.get('json')) return reply(r);
+        return new Response(productsHtml(r, url.searchParams.get('tim') || ''), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
       if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don'), url.searchParams.get('ten')));
       if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
@@ -274,4 +280,31 @@ async function check(env) {
     }
   } catch (e) { d1 = 'D1 lỗi: ' + e.message; }
   return { ok: true, ket_qua: 'API key và SHOP_ID đều đúng', d1, cho_don_nhap: minutes(env) + ' phút' };
+}
+
+/* ---------- /san-pham: tra mẫu mã trong kho Pancake POS ---------- */
+async function products(env, q) {
+  if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return { ok: false, error: 'Chưa cài PANCAKE_API_KEY / SHOP_ID' };
+  q = str(q, 60);
+  if (!q) return { ok: false, error: 'Thêm ?tim=<mã hoặc tên sản phẩm>, ví dụ ?tim=TT033' };
+  const list = await pos(env, 'GET', `/products/variations?search=${encodeURIComponent(q)}&page_size=100`);
+  const rows = (Array.isArray(list) ? list : []).map(v => ({
+    variation_id: v.id,
+    ma_mau_ma: v.display_id || '',
+    ma_sp: v.product && v.product.display_id || '',
+    ten_sp: v.product && v.product.name || '',
+    thuoc_tinh: (v.fields || []).map(f => `${f.name}: ${f.value}`).join(' · '),
+    gia: v.retail_price, ton: v.remain_quantity,
+    ma_vach: v.barcode || '', an: !!(v.is_hidden || v.is_locked)
+  }));
+  return { ok: true, tu_khoa: q, so_mau_ma: rows.length, mau_ma: rows };
+}
+function productsHtml(r, q) {
+  const e = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const body = !r.ok ? `<p style="color:#b00020">${e(r.error)}</p>` : !r.mau_ma.length ? '<p>Không tìm thấy mẫu mã nào.</p>' :
+    `<p>${r.so_mau_ma} mẫu mã khớp “${e(q)}”</p><table><tr><th>#</th><th>Sản phẩm</th><th>Mã SP</th><th>Mã mẫu mã</th><th>Thuộc tính</th><th>Giá bán</th><th>Tồn</th><th>Mã vạch</th><th>variation_id</th></tr>` +
+    r.mau_ma.map((v, i) => `<tr${v.an ? ' class="off"' : ''}><td>${i + 1}</td><td>${e(v.ten_sp)}</td><td>${e(v.ma_sp)}</td><td>${e(v.ma_mau_ma)}</td><td>${e(v.thuoc_tinh)}</td><td class="n">${e((v.gia || 0).toLocaleString('vi-VN'))}</td><td class="n">${e(v.ton)}</td><td>${e(v.ma_vach)}</td><td class="id">${e(v.variation_id)}</td></tr>`).join('') + '</table>';
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kho POS – ${e(q)}</title>
+<style>body{font:14px system-ui,sans-serif;margin:16px;color:#222}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f5f5f5}.n{text-align:right}.id{font:11px monospace;color:#777}.off{opacity:.45}form{margin-bottom:12px}input{padding:6px;font-size:14px}</style></head>
+<body><h2>Mẫu mã trong kho Pancake POS</h2><form><input name="tim" value="${e(q)}" placeholder="Mã hoặc tên SP"> <button>Tìm</button></form>${body}</body></html>`;
 }
