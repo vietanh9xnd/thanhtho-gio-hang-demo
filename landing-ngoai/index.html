@@ -61,7 +61,10 @@ input,textarea{font:inherit}
 
 .block{background:var(--card);padding:14px;margin-bottom:8px}
 .price-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.price-blk{padding-top:6px}
+.price-blk{padding:6px 14px 10px}
+.price-blk .price{line-height:1.2}
+.price-blk .title{margin-top:2px;line-height:1.35}
+.price-blk .meta{margin-top:3px}
 .price{color:var(--brand);font-size:24px;font-weight:700}
 .old{color:var(--muted);text-decoration:line-through;font-size:14px}
 .off{background:var(--brand-soft);color:var(--brand);font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px}
@@ -459,7 +462,6 @@ function renderPage(){
       <div class="price-row"><span class="price">${vnd(shown)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span><span class="save">Tiết kiệm tới ${off}%</span></div>
       <div class="title">${esc(p.name)}</div>
       <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(p.sold)}</span><span class="free">Miễn phí vận chuyển</span></div>
-      ${p.badges ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
     </div>
     <div class="block info-blk">
       ${p.mau ? `<div class="row"><span class="k">Màu sắc</span><span class="v swatches">${p.mau.map(m => `<button class="sw${m.n === (pageColor[cur] || p.mau[0].n) ? ' on' : ''}" data-mau="${esc(m.n)}"><img src="${IMG(m.imgs[0])}" alt="" loading="lazy"><span>${esc(m.n)}</span></button>`).join('')}</span></div>` : ''}
