@@ -186,6 +186,9 @@ input,textarea{font:inherit}
 .sh-top img{width:96px;height:120px;object-fit:cover;border-radius:4px;margin-top:-40px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);background:#eee}
 .sh-top .price{font-size:20px}
 .sh-top .stock{color:var(--muted);font-size:12px}
+.sh-top > div{min-width:0;padding-right:22px}
+.sh-top .stock .off{font-size:11px;padding:0 5px;margin-left:2px}
+.sh-top .nm1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .x{position:absolute;right:10px;top:8px;width:32px;height:32px;font-size:22px;color:var(--muted)}
 .sh-body{padding:14px;overflow:auto}
 .lbl{font-weight:600;margin:4px 0 8px}
@@ -398,6 +401,8 @@ const $ = id => document.getElementById(id);
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const minPrice = p => Math.min(...p.vars.map(v => v.p));
+const SALE_PCT = 30;
+const oldOf = price => Math.ceil(price / (1 - SALE_PCT / 100) / 5000) * 5000;
 
 /* ===== GIỎ HÀNG — lưu localStorage, dùng chung cho mọi link cùng tên miền ===== */
 const KEY = 'thanhtho_cart_v1';
@@ -617,7 +622,9 @@ function syncSheet(){
   const okSizes = info ? info.sizes : SIZES;
   if (sh.size && !okSizes.includes(sh.size)) sh.size = null;
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
-  $('shOld').innerHTML = `<s>${vnd(p.old)}</s> · ${esc(p.name)}`;
+  // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
+  $('shOld').innerHTML = (v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
+                            : `<span class="off">Giảm ${SALE_PCT}%</span>`) + `<div class="nm1">${esc(p.name)}</div>`;
   $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
   $('shSizes').querySelectorAll('.chip').forEach(b => { b.classList.toggle('on', b.dataset.s === sh.size); b.disabled = !okSizes.includes(b.dataset.s); });
