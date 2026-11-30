@@ -521,7 +521,7 @@ function renderCart(){
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form"><h3>Phương thức thanh toán</h3><div class="cod">💵 Thanh toán khi nhận hàng (COD)</div></div>
-      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map(i => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(p.name)} — ${esc(v.n)}${i.color ? ', ' + esc(i.color) : ''}, ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b></div>`; }).join('')}</div>`;
+      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map(i => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
