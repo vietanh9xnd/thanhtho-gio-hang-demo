@@ -215,7 +215,11 @@ input,textarea{font:inherit}
 /* sát hơn nữa */
 .sheet .sh-top{padding:8px 14px}
 .sheet .sh-top .stock{line-height:1.35}
-.sheet .sh-top .price{font-size:18px}
+.sheet .sh-top .price{font-size:21px}
+.sheet .sh-top .price.rng{font-size:18px}
+.sheet .sh-top #shOld{font-size:13.5px}
+.sheet .sh-top #shOld .off{font-size:12px}
+.sheet .sh-top #shSel{font-size:14px;font-weight:700;color:var(--ink);margin-top:2px}
 .sheet .sh-top > div{padding-right:18px}
 .sheet .sh-top .pr-line{column-gap:6px}
 .sheet .sh-body{padding:8px 14px 6px}
@@ -656,6 +660,7 @@ function syncSheet(){
   const okSizes = info ? info.sizes : SIZES;
   if (sh.size && !okSizes.includes(sh.size)) sh.size = null;
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
+  $('shPrice').classList.toggle('rng', !v);
   // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
   $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
                            : `<span class="off">-${SALE_PCT}%</span>`;  // "Cả set" → "Cả set (áo ren hoa + chân váy lụa)" để khách biết set gồm những gì
