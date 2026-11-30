@@ -451,7 +451,7 @@ async function stock(env, sps) {
     const list = await pos(env, 'GET', `/products/variations?search=${encodeURIComponent(sp)}&page_size=100`);
     const data = (Array.isArray(list) ? list : [])
       .filter(v => v.product && String(v.product.display_id || '').toUpperCase() === sp && !v.is_hidden && !v.is_locked)
-      .map(v => ({ id: v.id, gia: v.retail_price,
+      .map(v => ({ id: v.id, ma: v.display_id || '', gia: v.retail_price,
         attrs: Object.fromEntries((v.fields || []).map(f => [String(f.name).trim().toUpperCase(), String(f.value).trim()])) }));
     stockCache[sp] = { at: Date.now(), data };
     out[sp] = data;

@@ -273,11 +273,18 @@ function addToCart(code, varId, size, qty, color, parts){
   const key = code + '|' + varId + '|' + size + '|' + (color || '');
   const ex = cart.find(i => i.key === key);
   if (ex) ex.qty = Math.min(ex.qty + qty, 10);
-  else cart.push({key, code, varId, size, qty, color: color || '', parts: parts || []});
+  else cart.push({key, code, varId, size, qty, color: color || '', parts: parts || [], skus: skusOf(parts)});
   save();
 }
 function lineInfo(i){ const p = PRODUCTS[i.code], v = p.vars.find(x => x.id === i.varId); return {p, v, total: v.p * i.qty}; }
 // Tên dòng trong giỏ: áo / váy lẻ → tên phân loại; "Cả set" → tên sản phẩm; loại khác (1 set, combo) → tên SP – phân loại
+// Mã mẫu mã trong POS (ví dụ TT033-DEN-S) của các variation_id; set = "áo + váy"
+function skusOf(parts){
+  const all = Object.values(KHO).flat();
+  const ms = (parts || []).map(id => (all.find(v => v.id === id) || {}).ma);
+  return ms.length && ms.every(Boolean) ? ms : [];
+}
+function lineCode(i){ const s = i.skus && i.skus.length ? i.skus : skusOf(i.parts); return s.length ? s.join(' + ') : i.code; }
 function lineName(p, v){ return v.id === 'ao' || v.id === 'vay' ? v.n : v.id === 'set' ? p.name : p.name + ' – ' + v.n; }
 // Mua lẻ áo + váy cùng mã (kể cả khác size/màu) → tự tính giá "Cả set". Worker tính lại y hệt.
 function comboOf(items){
@@ -488,7 +495,7 @@ function renderCart(){
       <div class="item">
         <img src="${IMG(p.imgs[0])}" alt="">
         <div class="info">
-          <div class="nm">[${esc(i.code)}] ${esc(lineName(p, v))}${i.color ? ' · màu ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
+          <div class="nm">[${esc(lineCode(i))}] ${esc(lineName(p, v))}${i.color ? ' · màu ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
           <div class="bot">
             <span class="pr">${vnd(total)}</span>
             <div class="step"><button data-dec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button data-inc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>
