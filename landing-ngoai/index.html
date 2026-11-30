@@ -651,7 +651,10 @@ function syncSheet(){
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
   $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
-                           : `<span class="off">-${SALE_PCT}%</span>`;  $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
+                           : `<span class="off">-${SALE_PCT}%</span>`;  // "Cả set" → "Cả set (áo ren hoa + chân váy lụa)" để khách biết set gồm những gì
+  const ao = p.vars.find(x => x.id === 'ao'), vay = p.vars.find(x => x.id === 'vay');
+  const vName = v && v.id === 'set' && ao && vay ? `${v.n} (${ao.n.toLowerCase()} + ${vay.n.toLowerCase()})` : v && v.n;
+  $('shSel').textContent = [vName, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
   $('shSizes').querySelectorAll('.chip').forEach(b => { b.classList.toggle('on', b.dataset.s === sh.size); b.disabled = !okSizes.includes(b.dataset.s); });
   $('qVal').textContent = sh.qty;
