@@ -448,7 +448,6 @@ function renderPage(){
       <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg>Hỗ trợ tận tình</div>
     </div>
     <div class="block">
-      <button class="row pick" id="pickRow"><span class="k">Phân loại</span><span class="v">${p.vars.map(v=>esc(v.n)).join(', ')} · <b>${p.pos ? 'Màu sắc, ' : ''}Kích cỡ</b></span><span class="chev">›</span></button>
       <div class="row"><span class="k">Thanh toán</span><span class="v">Thanh toán khi nhận hàng (COD)</span></div>
       <div class="row"><span class="k">Vận chuyển</span><span class="v"><s style="color:#999">${vnd(SHIP_OLD)}</s> ${vnd(SHIP_FEE)} · <span class="free">Miễn phí đơn từ ${vnd(FREE_SHIP_MIN)}</span></span></div>
       <div class="row"><span class="k">Đổi trả</span><span class="v">Trả hàng trong 3 ngày · Kiểm tra hàng trước khi thanh toán</span></div>
@@ -504,7 +503,6 @@ function renderPage(){
     $('gal').innerHTML = galleryHtml(p, imgs); initGallery(imgs.length);
     $('gal').scrollIntoView({behavior: 'smooth', block: 'nearest'});
   });
-  $('pickRow').onclick = () => openSheet(cur, 'add');
   $('descMore').onclick = () => { const d = $('desc'), o = d.classList.toggle('open'); $('descMore').textContent = o ? 'Thu gọn ⌃' : 'Xem thêm ⌄'; };
   document.querySelectorAll('[data-quick]').forEach(b => b.onclick = () => openSheet(b.dataset.quick, 'add'));
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
