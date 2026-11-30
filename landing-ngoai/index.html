@@ -95,9 +95,17 @@ input,textarea{font:inherit}
 .pc .add:hover{background:var(--brand-soft)}
 
 /* colour swatches */
-.swatches{display:flex;gap:10px;flex-wrap:wrap}
-.sw{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:1.5px solid var(--line);border-radius:8px;background:#fff;font-weight:600;font-size:13.5px}
-.sw img{width:38px;height:48px;object-fit:cover;border-radius:5px;background:#eee}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 2px;border:1.5px solid var(--line);border-radius:6px;background:#fff;font-weight:600;font-size:13px}
+.sw img{width:24px;height:30px;object-fit:cover;border-radius:4px;background:#eee}
+/* khối thông tin gọn: màu sắc + chính sách + cam kết */
+.info-blk{padding:10px 14px}
+.info-blk .row{padding:7px 0;font-size:13px}
+.info-blk .row:first-child{padding-top:0}
+.info-blk .row .k{min-width:76px}
+.info-blk .trust{margin:6px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
+.info-blk .trust div{flex-direction:row;justify-content:center;gap:4px;white-space:nowrap}
+.info-blk .trust svg{width:15px;height:15px;flex:0 0 15px}
 .sw.on{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
 
 /* voucher strip */
@@ -453,19 +461,16 @@ function renderPage(){
       <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(p.sold)}</span><span class="free">Miễn phí vận chuyển</span></div>
       ${p.badges ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
     </div>
-    ${p.mau ? `<div class="block">
-      <div class="sec-title" style="margin-bottom:8px">Màu sắc <small>${p.mau.length} màu · bấm để xem ảnh</small></div>
-      <div class="swatches">${p.mau.map(m => `<button class="sw${m.n === (pageColor[cur] || p.mau[0].n) ? ' on' : ''}" data-mau="${esc(m.n)}"><img src="${IMG(m.imgs[0])}" alt="" loading="lazy"><span>${esc(m.n)}</span></button>`).join('')}</div>
-    </div>` : ''}
-    <div class="trust">
-      <div><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Thanh toán bảo mật</div>
-      <div><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg>Đổi trả dễ dàng</div>
-      <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg>Hỗ trợ tận tình</div>
-    </div>
-    <div class="block">
+    <div class="block info-blk">
+      ${p.mau ? `<div class="row"><span class="k">Màu sắc</span><span class="v swatches">${p.mau.map(m => `<button class="sw${m.n === (pageColor[cur] || p.mau[0].n) ? ' on' : ''}" data-mau="${esc(m.n)}"><img src="${IMG(m.imgs[0])}" alt="" loading="lazy"><span>${esc(m.n)}</span></button>`).join('')}</span></div>` : ''}
       <div class="row"><span class="k">Thanh toán</span><span class="v">Thanh toán khi nhận hàng (COD)</span></div>
       <div class="row"><span class="k">Vận chuyển</span><span class="v"><s style="color:#999">${vnd(SHIP_OLD)}</s> ${vnd(SHIP_FEE)} · <span class="free">Miễn phí đơn từ ${vnd(FREE_SHIP_MIN)}</span></span></div>
       <div class="row"><span class="k">Đổi trả</span><span class="v">Trả hàng trong 3 ngày · Kiểm tra hàng trước khi thanh toán</span></div>
+      <div class="trust">
+        <div><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Thanh toán bảo mật</div>
+        <div><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg>Đổi trả dễ dàng</div>
+        <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg>Hỗ trợ tận tình</div>
+      </div>
     </div>
     ${p.reviews ? `<div class="block">
       <div class="rv-head"><span class="sec-title" style="margin:0">Đánh giá sản phẩm</span><span><span class="sc">${esc(rt.diem)}</span>/5 <span class="stars">★★★★★</span> <small style="color:var(--muted)">(${esc(rt.luot)})</small></span></div>
