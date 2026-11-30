@@ -277,6 +277,8 @@ function addToCart(code, varId, size, qty, color, parts){
   save();
 }
 function lineInfo(i){ const p = PRODUCTS[i.code], v = p.vars.find(x => x.id === i.varId); return {p, v, total: v.p * i.qty}; }
+// Tên dòng trong giỏ: áo / váy lẻ → tên phân loại; "Cả set" → tên sản phẩm; loại khác (1 set, combo) → tên SP – phân loại
+function lineName(p, v){ return v.id === 'ao' || v.id === 'vay' ? v.n : v.id === 'set' ? p.name : p.name + ' – ' + v.n; }
 // Mua lẻ áo + váy cùng mã (kể cả khác size/màu) → tự tính giá "Cả set". Worker tính lại y hệt.
 function comboOf(items){
   const out = {off: 0, n: 0, lines: []};
@@ -486,9 +488,7 @@ function renderCart(){
       <div class="item">
         <img src="${IMG(p.imgs[0])}" alt="">
         <div class="info">
-          <div class="nm">${esc(p.name)}</div>
-          <div class="var">${esc(v.n)}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
-          <div class="src">/${i.code} · ${vnd(v.p)}/sp${v.free?' · miễn ship':''}</div>
+          <div class="nm">[${esc(i.code)}] ${esc(lineName(p, v))}${i.color ? ' · màu ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
           <div class="bot">
             <span class="pr">${vnd(total)}</span>
             <div class="step"><button data-dec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button data-inc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>
