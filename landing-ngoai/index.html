@@ -83,6 +83,62 @@ input,textarea{font:inherit}
 .pc .add{margin-top:auto;border:1px solid var(--brand);color:var(--brand);border-radius:4px;padding:6px;font-size:12.5px;font-weight:600}
 .pc .add:hover{background:var(--brand-soft)}
 
+/* voucher strip */
+.vouchers{display:flex;gap:6px;padding:8px 10px;background:#fff;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.vouchers::-webkit-scrollbar{display:none}
+.vc{flex:0 0 auto;display:flex;align-items:center;gap:6px;border-radius:4px;padding:4px 8px;font-size:11.5px;line-height:1.15;white-space:nowrap}
+.vc b{font-size:10px;font-weight:800;padding:2px 4px;border-radius:3px;color:#fff}
+.vc.v1{background:#fff1ee;color:var(--brand)}.vc.v1 b{background:linear-gradient(90deg,#ee4d2d,#ff7337)}
+.vc.v2{background:#e8f7f3;color:#008a63}.vc.v2 b{background:#00bfa5}
+.vc.v3{background:#fff8e1;color:#b26a00}.vc.v3 b{background:#222;color:#ffd54a}
+
+/* price block extras */
+.save{display:inline-block;margin-top:4px;color:var(--brand);font-size:12px;border:1px dashed var(--brand);padding:0 6px;border-radius:3px}
+.badges{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.badges span{font-size:11px;padding:2px 6px;border-radius:2px;background:#fff7e6;color:#d46b08;border:1px solid #ffd591}
+.badges span:first-child{background:var(--brand);color:#fff;border-color:var(--brand)}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#fff;padding:10px 12px;margin-bottom:8px;font-size:11.5px;color:#555;text-align:center}
+.trust div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.trust svg{width:20px;height:20px;stroke:var(--brand);fill:none;stroke-width:1.8}
+
+/* reviews */
+.rv-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.rv-head .sc{color:var(--brand);font-weight:700;font-size:15px}
+.stars{color:var(--star);letter-spacing:1px;font-size:12px}
+.rv{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.rv-head + .rv{border-top:0}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:0 0 34px;background:#f0d9d2;color:#a0522d;display:grid;place-items:center;font-weight:700;font-size:13px}
+.rv .nm2{font-size:13px;font-weight:600}
+.rv p{font-size:13.5px;color:#333;margin-top:4px}
+.rv .vr{font-size:11.5px;color:var(--muted)}
+
+/* shop */
+.shop{display:flex;align-items:center;gap:12px}
+.shop .av{width:52px;height:52px;flex-basis:52px;border:1px solid var(--line)}
+.shop .sn{font-weight:700;font-size:15px}
+.shop .ol{font-size:12px;color:var(--muted);margin-top:2px}
+.shop .ol i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px}
+.shop .hl{margin-left:auto;border:1px solid var(--brand);color:var(--brand);padding:5px 10px;border-radius:4px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-top:1px solid var(--line);padding-top:10px;text-align:center}
+.stats b{display:block;color:var(--brand);font-size:15px}
+.stats span{font-size:11px;color:var(--muted);line-height:1.25;display:block}
+
+/* rich description */
+.desc2{position:relative}
+.desc2 .clip{max-height:340px;overflow:hidden;position:relative}
+.desc2.open .clip{max-height:none}
+.desc2:not(.open) .clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.desc2 h4{font-size:13px;margin:12px 0 4px;color:var(--ink);text-transform:uppercase;letter-spacing:.2px}
+.desc2 h4:first-child{margin-top:0}
+.desc2 p,.desc2 li{font-size:13.5px;color:#444}
+.desc2 ul{padding-left:18px}
+.desc2 .more{display:block;width:100%;text-align:center;color:var(--brand);padding:10px 0 0;font-size:13px;font-weight:600}
+.sz{border-collapse:collapse;width:100%;max-width:280px;margin-top:4px;font-size:13px}
+.sz th,.sz td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.sz th{background:#fafafa;font-weight:600}
+.pol li{font-size:13px;color:#444;margin-bottom:4px}
+.pol ul{padding-left:18px}
+
 /* bottom bar */
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;height:56px;display:flex;background:#fff;border-top:1px solid var(--line);z-index:30}
 .bar .ico{width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#555;gap:2px}
@@ -241,7 +297,7 @@ input,textarea{font:inherit}
   "TT036": {"name": "Set áo lửng viền bèo & chân váy bút chì", "old": 970000, "sold": "4.1K", "imgs": ["bb/b3/f3/55/821ea90514897a97158aa87fdb01773c0b27dcbdc91768ccd3def598-w:1316-h:2048-l:240722-t:image/jpeg.jpg", "76/56/83/b5/138c7f079c28b939cf92d91b2020c767a4823b51234aa3c67cbddc8b-w:1306-h:2048-l:292028-t:image/jpeg.jpg"], "vars": [{"id": "1set", "n": "1 set", "p": 680000}, {"id": "2set", "n": "Combo 2 set", "p": 1250000, "free": true}], "desc": "Set áo lửng viền bèo phối chân váy bút chì, tôn dáng, phù hợp đi làm, đi chơi."},
   "TT035": {"name": "Áo Blazer tôn dáng", "old": 785000, "sold": "3.8K", "imgs": ["09/a3/07/05/23d6da50308889f14ec41df3a7d62959a44ff4de4668334f0e84bd05-w:1306-h:2048-l:178698-t:image/jpeg.jpg", "56/84/70/21/93a620e55213d97d9f46b96d26633f9381fd2d73d2494d3dfbcd32f7-w:1306-h:2048-l:140942-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo blazer (tặng áo 2 dây)", "p": 550000}, {"id": "vay", "n": "Chân váy", "p": 350000}, {"id": "set", "n": "Cả set", "p": 850000, "free": true}], "desc": "Áo blazer form tôn dáng, tặng kèm áo 2 dây."},
   "TT034": {"name": "Set đồ dạ Tweed phong cách sang trọng", "old": 1400000, "sold": "2.6K", "imgs": ["b3/5f/1a/8c/138aa4d0ffa0d12d8a2a97d1dc48a118652be14fc9761c455ca2aeee-w:1260-h:2296-l:479562-t:image/jpeg.jpg", "18/65/6a/f9/e73c657a3651feb1ba28cd9f3f3d3966c394d1247095a0fe87aaf7cb-w:1260-h:2296-l:488358-t:image/jpeg.jpg"], "vars": [{"id": "1set", "n": "1 set", "p": 980000}, {"id": "2set", "n": "Combo 2 set", "p": 1850000, "free": true}], "desc": "Set dạ Tweed sang trọng, chuẩn chất thu đông."},
-  "TT033": {"name": "Set áo ren hoa & chân váy lụa", "old": 615000, "sold": "4.4K", "imgs": ["f9/ba/36/60/5769415a1605d1ae8487a1c8cbb60828c60301a095a339254222cf3e-w:1080-h:1920-l:262505-t:image/jpeg.jpg", "7a/b4/f6/1e/b4d76b94f9e5ffad78dc93767c9ec0e5303e0b88471e0edfb129675c-w:1080-h:1920-l:282734-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo ren hoa", "p": 430000}, {"id": "vay", "n": "Chân váy lụa", "p": 390000}, {"id": "set", "n": "Cả set", "p": 770000, "free": true}], "pos": {"ao": ["TT033"], "vay": ["TT018-Q"], "set": ["TT033", "TT018-Q"]}, "desc": "Set áo ren hoa nữ tính phối chân váy lụa mềm."}
+  "TT033": {"name": "Set áo ren hoa & chân váy lụa", "old": 615000, "sold": "5.3K", "imgs": ["6e/7c/08/14/a6acde699d66e53d0d597312d3cdc25da2437a62590ba85f4f168073-w:1577-h:2048-l:379504-t:image/jpeg.jpg", "df/89/61/b4/a3bd3cf2e47b0edbe0f64026ff09ba4dea53d784898a6cde48d72282-w:1080-h:1920-l:318120-t:image/jpeg.jpg", "f9/ba/36/60/5769415a1605d1ae8487a1c8cbb60828c60301a095a339254222cf3e-w:1080-h:1920-l:262505-t:image/jpeg.jpg", "7a/b4/f6/1e/b4d76b94f9e5ffad78dc93767c9ec0e5303e0b88471e0edfb129675c-w:1080-h:1920-l:282734-t:image/jpeg.jpg", "27/89/55/16/da3b7ef9256e374007f4779a5ec3aa189f2f75dead3df92560ff9d39-w:1080-h:1920-l:202064-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo ren hoa", "p": 430000}, {"id": "vay", "n": "Chân váy lụa", "p": 390000}, {"id": "set", "n": "Cả set", "p": 770000, "free": true}], "pos": {"ao": ["TT033"], "vay": ["TT018-Q"], "set": ["TT033", "TT018-Q"]}, "desc": "Set áo ren hoa nữ tính phối chân váy lụa mềm.", "show": 430000, "rating": {"diem": "4.9", "luot": "3.5k"}, "badges": ["Sản phẩm hàng đầu", "Top bán chạy nhất"], "mota": [["Sản phẩm", ["Set áo ren hoa & chân váy lụa"]], ["Mô tả tổng quan", ["Set gồm 2 chi tiết tách rời (có bán lẻ): áo ren hoa cao cấp & chân váy lụa Satin."]], ["Chất liệu", ["Áo ren hoa dệt nổi tinh tế, phối các đường xuyên thấu quyến rũ nhưng vẫn kín đáo, lịch sự. Chất liệu ren co dãn.", "Chân váy lụa satin mềm mịn, độ rủ tự nhiên và bắt sáng nhẹ nhàng."]], ["Thiết kế", ["Áo dài tay, cổ ba phân viền răng cưa mềm mại. Điểm nhấn ở chi tiết vạt quấn xếp nhún nhẹ bên hông kết hợp dây thắt rủ lệch tầng, tạo hiệu ứng vạt bất đối xứng độc đáo, tôn vòng eo.", "Có lớp lót màu da phần ngực.", "Chân váy ôm nhẹ hông và rủ dần xuống chân, thanh thoát, uyển chuyển trong từng bước đi."]], ["Màu sắc", ["Đen & Kem"]], ["Ưu điểm sản phẩm", ["Thoải mái từ chất liệu đến kiểu dáng, thanh lịch, hiện đại.", "Tone màu sang trọng, giao thoa giữa cổ điển và hiện đại.", "Ren hoa cao cấp mềm mại, rủ tự nhiên, thoáng mát khi mặc.", "Dễ mặc, dễ tách set để mix với các item khác tạo diện mạo mới.", "Lớp lót trong tinh tế, kín đáo, thấm hút mồ hôi tốt.", "Phù hợp đi làm, đi họp, dạo phố; hợp thời tiết thu đông."]], ["Hướng dẫn sử dụng", ["Giặt tay hoặc giặt máy chế độ nhẹ nhàng.", "Không dùng chất tẩy mạnh.", "Ủi nhẹ ở nhiệt độ thích hợp."]]], "size": [["S", "40 – 48kg"], ["M", "48 – 55kg"], ["L", "55 – 60kg"], ["XL", "60 – 65kg"]], "reviews": [{"ten": "Nguyễn Vân Anh", "anh": "https://content.pancake.vn/1/s440x586/fwebp80/de/d3/a7/34/08de49c6a5b22eccbdc58159cf008e591c5d4ac806851c2ead35e86a-w:769-h:1024-l:1222622-t:image/png.png", "sao": 5, "noi_dung": "Giao hàng rất nhanh, 2 ngày. Váy rất đẹp, đường may không chỉ thừa. Form váy may đẹp không như 1 số shop khác đang rao bán. Đáng mua nhé, sẽ tiếp tục ủng hộ shop."}, {"ten": "Xuân Ninh", "anh": "https://content.pancake.vn/1/s440x441/fwebp80/41/be/17/4a/1215a11eb564a6205f4ad27e28ed8040410e7a1e0bed1a5d9c31b90e-w:2047-h:2048-l:1171692-t:image/jpeg.jpg", "sao": 5, "noi_dung": "Đúng 99% đầy đủ tiêu chí ngon bổ rẻ, váy đẹp dã man hơn cả mong đợi."}, {"ten": "Mỹ Nhung", "sao": 5, "noi_dung": "Set này mặc đi chơi khá ưng, màu đẹp dã man. Form váy cũng quá OK. Shop tư vấn size mình mặc vừa in, chất vải đẹp ạ, cho 5* nha."}]}
 }
 </script>
 <script>
@@ -257,6 +313,20 @@ const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
 const WORKER_URL = 'https://thanhtho-don.dangvietanh1801.workers.dev';
 const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
+
+/* ===== THÔNG TIN SHOP (dùng chung mọi sản phẩm, lấy từ trang gốc thanhthoclothing.top) ===== */
+const SHOP = {
+  ten: 'THANH THỎ - Clothing', diem: '4.9', hotline: '0967.655.775',
+  anh: 'https://content.pancake.vn/1/s446x595/fwebp80/6d/9c/a3/20/61ea72752687f7a6c084bdfd75f4cf6c06fd7d76e49920f1a995202a-w:960-h:1280-l:138006-t:image/jpeg.jpg',
+  so: [['92%', 'Xuất kho trong 24 giờ'], ['99%', 'Phản hồi trong 12 giờ'], ['189', 'Sản phẩm'], ['58.3k', 'Đã bán']],
+  chinh_sach: [
+    'Khách hàng vui lòng quay lại video bóc mở hàng để được xử lý khiếu nại.',
+    'Thời gian: 3 ngày kể từ ngày nhận sản phẩm.',
+    'Tình trạng sản phẩm: nguyên tem, mác, nhãn, chưa giặt, không mùi (nước hoa, cơ thể), chưa chỉnh sửa.',
+    'Chi phí: miễn phí nếu lỗi do nhà sản xuất; khách chịu phí ship nếu đổi theo nhu cầu (size/màu).',
+    'Không áp dụng trả hàng lấy tiền mặt dưới mọi hình thức. Không hoàn tiền thừa khi sản phẩm đổi có giá trị thấp hơn.',
+    'Mỗi sản phẩm trên hoá đơn chỉ được đổi 01 lần.']
+};
 
 /* ===== TIỆN ÍCH ===== */
 const $ = id => document.getElementById(id);
@@ -320,8 +390,8 @@ let cur = 'TT037';
 function codeFromHash(){ const h = location.hash.slice(1).toUpperCase(); return PRODUCTS[h] ? h : 'TT037'; }
 function go(code){ cur = code; try { history.replaceState(null, '', '#' + code); } catch (e) {} renderPage(); }
 function renderPage(){
-  const p = PRODUCTS[cur], low = minPrice(p);
-  const off = Math.round((1 - low / p.old) * 100);
+  const p = PRODUCTS[cur], low = minPrice(p), shown = p.show || low, rt = p.rating || {diem: '4.9', luot: '3.5k'};
+  const off = Math.round((1 - shown / p.old) * 100);
   const others = Object.keys(PRODUCTS).filter(c => c !== cur);
   $('page').innerHTML = `
     <div class="gallery">
@@ -329,22 +399,57 @@ function renderPage(){
       ${p.imgs.length > 1 ? `<button class="gnav prev" id="gPrev" aria-label="Ảnh trước">‹</button><button class="gnav next" id="gNext" aria-label="Ảnh sau">›</button><div class="dots" id="dots">${p.imgs.map((_,i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
       <div class="counter" id="cnt">1/${p.imgs.length}</div>
     </div>
-    <div class="block">
-      <div class="price-row"><span class="price">${vnd(low)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span></div>
-      <div class="title">${esc(p.name)}</div>
-      <div class="meta"><span><span class="star">★</span> 4.9/5 (3.5k)</span><span>Đã bán ${p.sold}</span><span>Mã: ${cur}</span></div>
+    <div class="vouchers">
+      <span class="vc v1"><b>SUPER</b>Voucher Siêu Sao</span>
+      <span class="vc v2"><b>XTRA</b>Freeship đơn từ ${FREE_SHIP_MIN / 1000}K</span>
+      <span class="vc v3"><b>Bonus</b>Hoàn tiền</span>
     </div>
     <div class="block">
+      <div class="price-row"><span class="price">${vnd(shown)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span></div>
+      <span class="save">Tiết kiệm tới ${off}%</span>
+      <div class="title">${esc(p.name)}</div>
+      <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(p.sold)}</span><span class="free">Miễn phí vận chuyển</span></div>
+      ${p.badges ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+    </div>
+    <div class="trust">
+      <div><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Thanh toán bảo mật</div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg>Đổi trả dễ dàng</div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg>Hỗ trợ tận tình</div>
+    </div>
+    <div class="block">
+      <button class="row pick" id="pickRow"><span class="k">Phân loại</span><span class="v">${p.vars.map(v=>esc(v.n)).join(', ')} · <b>${p.pos ? 'Màu sắc, ' : ''}Kích cỡ</b></span><span class="chev">›</span></button>
       <div class="row"><span class="k">Thanh toán</span><span class="v">Thanh toán khi nhận hàng (COD)</span></div>
       <div class="row"><span class="k">Vận chuyển</span><span class="v"><s style="color:#999">${vnd(SHIP_OLD)}</s> ${vnd(SHIP_FEE)} · <span class="free">Miễn phí đơn từ ${vnd(FREE_SHIP_MIN)}</span></span></div>
       <div class="row"><span class="k">Đổi trả</span><span class="v">Trả hàng trong 3 ngày · Kiểm tra hàng trước khi thanh toán</span></div>
-      <button class="row pick" id="pickRow"><span class="k">Phân loại</span><span class="v">${p.vars.map(v=>esc(v.n)).join(', ')} · <b>Size S–XL</b></span><span class="chev">›</span></button>
     </div>
-    <div class="block desc">
-      <h3>Mô tả sản phẩm</h3>
-      <p>${esc(p.desc)}</p>
-      <ul style="margin-top:8px">${p.vars.map(v=>`<li>${esc(v.n)}: <b>${vnd(v.p)}</b>${v.free?' + miễn ship':''}</li>`).join('')}</ul>
-      <p style="margin-top:8px"><b>Bảng size:</b> ${SIZES.join(' · ')}</p>
+    ${p.reviews ? `<div class="block">
+      <div class="rv-head"><span class="sec-title" style="margin:0">Đánh giá sản phẩm</span><span><span class="sc">${esc(rt.diem)}</span>/5 <span class="stars">★★★★★</span> <small style="color:var(--muted)">(${esc(rt.luot)})</small></span></div>
+      ${p.reviews.map(r => `<div class="rv">
+        ${r.anh ? `<img class="av" src="${esc(r.anh)}" alt="" loading="lazy">` : `<span class="av">${esc(r.ten.trim().split(/\s+/).pop()[0] || '?')}</span>`}
+        <div><div class="nm2">${esc(r.ten)}</div><div class="stars">${'★'.repeat(r.sao || 5)}</div><p>${esc(r.noi_dung)}</p></div>
+      </div>`).join('')}
+    </div>` : ''}
+    <div class="block">
+      <div class="shop">
+        <img class="av" src="${SHOP.anh}" alt="">
+        <div><div class="sn">${esc(SHOP.ten)}</div><div class="ol"><i></i>Đang hoạt động · ★ ${SHOP.diem}</div></div>
+        <a class="hl" href="tel:${SHOP.hotline.replace(/\D/g,'')}">Gọi shop</a>
+      </div>
+      <div class="stats">${SHOP.so.map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('')}</div>
+    </div>
+    <div class="block desc2" id="desc">
+      <div class="sec-title">Mô tả sản phẩm</div>
+      <div class="clip">${p.mota ? p.mota.map(([h, ls]) => `<h4>${esc(h)}</h4>${ls.length > 1 ? `<ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<p>${esc(ls[0])}</p>`}`).join('') : `<p>${esc(p.desc)}</p>`}
+        <h4>Giá</h4><ul>${p.vars.map(v=>`<li>${esc(v.n)}: <b>${vnd(v.p)}</b>${v.free?' + miễn ship':''}</li>`).join('')}</ul>
+        <h4>Bảng size</h4>
+        <table class="sz"><tr><th>Size</th><th>Cân nặng</th></tr>${(p.size || SIZES.map(z => [z.split(' ')[0], z.replace(/^\S+ \(|\)$/g, '')])).map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
+      </div>
+      <button class="more" id="descMore">Xem thêm ⌄</button>
+    </div>
+    <div class="block pol">
+      <div class="sec-title">✍️ Chính sách của shop</div>
+      <ul>${SHOP.chinh_sach.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+      <p style="margin-top:8px;font-size:13px">Hotline: <a href="tel:${SHOP.hotline.replace(/\D/g,'')}" style="color:var(--brand);font-weight:700">${SHOP.hotline}</a></p>
     </div>
     <div class="block">
       <div class="sec-title">Sản phẩm khác của shop <small>Thêm nhiều món vào 1 đơn</small></div>
@@ -371,6 +476,7 @@ function renderPage(){
   sl.addEventListener('mousedown', e => { gx = e.clientX; e.preventDefault(); });
   window.onmouseup = e => { if (gx === null) return; const d = e.clientX - gx; gx = null; if (Math.abs(d) > 40) gTo(gIdx() + (d < 0 ? 1 : -1)); };
   $('pickRow').onclick = () => openSheet(cur, 'add');
+  $('descMore').onclick = () => { const d = $('desc'), o = d.classList.toggle('open'); $('descMore').textContent = o ? 'Thu gọn ⌃' : 'Xem thêm ⌄'; };
   document.querySelectorAll('[data-quick]').forEach(b => b.onclick = () => openSheet(b.dataset.quick, 'add'));
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   window.scrollTo(0, 0);
