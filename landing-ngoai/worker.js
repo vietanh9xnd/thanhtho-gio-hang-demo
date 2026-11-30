@@ -66,7 +66,7 @@ export default {
 
     try {
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
-      if (['/kiem-tra', '/san-pham', '/nguon', '/don'].includes(url.pathname)) {
+      if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
         if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
       }
@@ -77,6 +77,7 @@ export default {
         return new Response(productsHtml(r, url.searchParams.get('tim') || ''), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
       if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don'), url.searchParams.get('ten')));
+      if (url.pathname === '/thu-giam' && req.method === 'GET') return reply(await probeDiscount(env, url.searchParams.get('id'), url.searchParams.get('tien')));
       if (url.pathname === '/don' && req.method === 'GET') return reply(await orderMoney(env, url.searchParams.get('id')));
       if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
@@ -287,29 +288,60 @@ async function orderMoney(env, id) {
   return { ok: true, id: o.id, don: pick(o), san_pham: (o.items || []).map(it => ({ ma: it.variation_info && it.variation_info.display_id, ...pick(it) })) };
 }
 
+/* ---------- /thu-giam?id=9854&tien=30000: thử các kiểu đặt ô "Giảm giá" trên 1 đơn TEST, báo kiểu nào POS nhận ---------- */
+async function probeDiscount(env, id, tien) {
+  if (!/^\d{1,12}$/.test(id || '')) return { ok: false, error: 'Thêm ?id=<mã đơn TEST>&tien=30000' };
+  const want = Math.max(1000, Math.min(500000, parseInt(tien, 10) || 30000));
+  const o = await pos(env, 'GET', `/orders/${id}`);
+  if (!/TEST/i.test(o.bill_full_name || '')) return { ok: false, error: 'Chỉ thử trên đơn có tên khách chứa TEST' };
+  const items = (o.items || []).map(it => ({ variation_id: it.variation_id, product_id: it.product_id, quantity: it.quantity, discount_each_product: 0 }));
+  const r = await tryDiscount(env, id, want, items);
+  if (r.way) discWay = r.way;
+  return { ok: true, id, tien: want, truoc: Number(o.total_discount) || 0, cach_chay_duoc: r.way || 'KHÔNG kiểu nào', thu: r.log };
+}
+
 /* ---------- Tạo đơn + đặt ô "Giảm giá" của đơn ----------
    Tài liệu POS có 2 trường giảm giá cấp đơn (discount, total_discount) nhưng không nói ô "Giảm giá" dùng trường nào,
    và total_discount gửi lúc tạo đơn bị bỏ qua. Nên Worker thử lần lượt, đọc lại đơn để kiểm tra, rồi nhớ cách đã chạy:
      1. tạo đơn kèm discount            2. PUT total_discount            3. PUT discount
      4. (đường lui) giảm vào từng sản phẩm – cột "Khuyến mãi" – để tiền cần thu vẫn đúng */
 let discWay = null;                                                   // cách đã chạy được (nhớ trong lúc Worker còn chạy)
+const WAYS = {                                                        // các kiểu PUT đặt ô "Giảm giá" (trường total_discount của đơn)
+  total: (want) => ({ total_discount: want }),
+  total_items: (want, items) => ({ total_discount: want, items }),
+  total_shop: (want, items, env) => ({ shop_id: Number(env.SHOP_ID), total_discount: want, is_discount_percent: false })
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Thử lần lượt các kiểu, đọc lại đơn (2 lần, phòng POS cập nhật chậm) để biết kiểu nào POS nhận
+async function tryDiscount(env, id, want, items, only) {
+  const log = [];
+  const read = async () => Number((await pos(env, 'GET', `/orders/${id}`)).total_discount) || 0;
+  for (const [way, make] of Object.entries(WAYS)) {
+    if (only && only !== way) continue;
+    try {
+      await pos(env, 'PUT', `/orders/${id}`, make(want, items, env));
+      let v = await read();
+      if (v !== want) { await sleep(800); v = await read(); }
+      log.push({ cach: way, total_discount_sau: v });
+      if (v === want) return { way, log };
+    } catch (e) { log.push({ cach: way, loi: e.message }); }
+  }
+  return { way: null, log };
+}
 async function createOrder(env, body) {
   const disc = body._disc;
   if (!disc) return pos(env, 'POST', '/orders', body);
-  const want = disc.want;
-  if (discWay === 'create' || !discWay) body.discount = want;
-  if (discWay === 'items') body.items = spread(disc.items, want);
+  const want = disc.want, items = disc.items.map(({ _price, ...it }) => it);
+  if (discWay === 'items') { body.items = spread(disc.items, want); return pos(env, 'POST', '/orders', body); }
+  body.total_discount = want;
   const o = await pos(env, 'POST', '/orders', body);
-  if (discWay === 'items') return o;
-  const got = async () => Number((await pos(env, 'GET', `/orders/${o.id}`)).total_discount) || 0;
   try {
-    if (await got() >= want) { discWay = 'create'; return o; }
-    for (const [way, patch] of [['total', { total_discount: want }], ['discount', { discount: want }]]) {
-      if (discWay && discWay !== way) continue;
-      await pos(env, 'PUT', `/orders/${o.id}`, patch);
-      if (await got() >= want) { discWay = way; return o; }
-    }
-    await pos(env, 'PUT', `/orders/${o.id}`, { items: spread(disc.items, want), discount: 0, total_discount: 0 });
+    if ((Number((await pos(env, 'GET', `/orders/${o.id}`)).total_discount) || 0) === want) { discWay = 'create'; return o; }
+    const r = await tryDiscount(env, o.id, want, items, discWay && discWay !== 'create' ? discWay : null);
+    o.discLog = r.log;
+    if (r.way) { discWay = r.way; return o; }
+    // đường lui: giảm vào từng sản phẩm (cột "Khuyến mãi") để tiền cần thu vẫn đúng
+    await pos(env, 'PUT', `/orders/${o.id}`, { items: spread(disc.items, want), total_discount: 0 });
     discWay = 'items';
   } catch (e) { o.discErr = e.message; }
   return o;
@@ -444,7 +476,7 @@ async function placeOrder(env, d) {
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
   const note = () => `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await createOrder(env, await orderBody(env, d, false, note));
-  return { ok: true, order_id: String(o.id), total: d.total, giam_gia: o.discErr || discWay || undefined };
+  return { ok: true, order_id: String(o.id), total: d.total, giam_gia: o.discErr || discWay || undefined, giam_gia_thu: o.discLog };
 }
 
 async function check(env) {
