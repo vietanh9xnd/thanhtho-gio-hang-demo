@@ -202,6 +202,32 @@ input,textarea{font:inherit}
 .step span{width:40px;display:grid;place-items:center;border-left:1px solid #ddd;border-right:1px solid #ddd;font-weight:600}
 .err{color:var(--brand);font-size:12.5px;min-height:18px;margin-top:4px}
 .sh-foot{padding:10px 14px 14px;border-top:1px solid var(--line)}
+.sh-body{flex:1 1 auto;min-height:0}
+.sh-foot .two{display:flex;gap:8px}
+.sh-foot .two .btn{flex:1;padding:11px 8px;font-size:14.5px}
+.sh-foot .two .btn[hidden]{display:none}
+/* sản phẩm đã chọn trong bảng chọn */
+.picked{border-top:1px solid var(--line);background:#fffaf7;padding:8px 14px 6px}
+.picked[hidden]{display:none}
+.picked h4{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:#555;margin-bottom:2px}
+.picked h4 button{color:var(--brand);font-size:12px;font-weight:500}
+.pk-list{max-height:126px;overflow:auto;overscroll-behavior:contain}
+.pk{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed #eadfd6;font-size:12.5px;border-radius:4px}
+.pk:first-child{border-top:0}
+.pk img{width:30px;height:38px;object-fit:cover;border-radius:3px;flex:0 0 30px;background:#eee}
+.pk .n{flex:1;min-width:0;line-height:1.3}
+.pk .n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .n small{color:var(--muted)}
+.pk b{font-weight:600;white-space:nowrap}
+.pk .rm2{width:26px;height:26px;color:#b5b5b5;font-size:17px;line-height:1;flex:0 0 26px}
+.pk .rm2:hover{color:var(--brand)}
+.pk.new{animation:pkIn 1.2s ease}
+@keyframes pkIn{0%{background:#ffe2d6}100%{background:transparent}}
+.pk-sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-top:7px;margin-top:3px;border-top:1px solid #eadfd6}
+.pk-sum span{font-size:13px;font-weight:600}
+.pk-sum b{color:var(--brand);font-size:17px}
+.pk-note{font-size:11.5px;color:var(--muted);text-align:right;margin-top:1px}
+.pk-note .free{font-weight:600}
 .btn{width:100%;background:var(--brand);color:#fff;font-weight:700;padding:12px;border-radius:4px;font-size:15px}
 .btn:hover{background:var(--brand-dark)}
 .btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
@@ -312,7 +338,8 @@ input,textarea{font:inherit}
     </div>
     <div class="err" id="shErr"></div>
   </div>
-  <div class="sh-foot"><button class="btn" id="shOk">Thêm vào giỏ hàng</button></div>
+  <div class="picked" id="shPicked" hidden></div>
+  <div class="sh-foot"><div class="two"><button class="btn ghost" id="shOk">Thêm vào giỏ hàng</button><button class="btn" id="shGo" hidden>Đặt hàng</button></div></div>
 </section>
 
 <!-- cart / checkout -->
@@ -572,7 +599,7 @@ function openSheet(code, mode){
   $('shSizes').querySelectorAll('.chip').forEach(b => b.onclick = () => { sh.size = b.dataset.s; syncSheet(); });
   $('shOk').textContent = mode === 'buy' ? 'Mua ngay' : 'Thêm vào giỏ hàng';
   $('shErr').textContent = '';
-  syncSheet();
+  syncSheet(); renderPicked();
   $('ov').classList.add('on'); $('sheet').classList.add('on');
   loadKho(code).then(() => { if (sh.code === code) syncSheet(); });
 }
@@ -605,10 +632,38 @@ $('shOk').onclick = () => {
   if (!$('shCols').hidden && !sh.color) return $('shErr').textContent = 'Vui lòng chọn màu';
   if (!sh.size) return $('shErr').textContent = 'Vui lòng chọn size';
   addToCart(sh.code, sh.varId, sh.size, sh.qty, sh.color, resolveParts(sh.code, sh.varId, sh.size, sh.color));
-  closeAll();
-  if (sh.mode === 'buy') { openCart('checkout'); }
-  else { renderBadge(true); toast('✓', 'Đã thêm vào giỏ hàng'); }
+  if (sh.mode === 'buy') { closeAll(); openCart('checkout'); return; }
+  // giữ bảng mở: hiện danh sách đã chọn + tổng dự kiến, bỏ chọn size để khách chọn tiếp món khác
+  const newKey = sh.code + '|' + sh.varId + '|' + sh.size + '|' + (sh.color || '');
+  sh.size = null; sh.qty = 1;
+  syncSheet(); renderPicked(newKey); renderBadge(true); toast('✓', 'Đã thêm vào giỏ hàng');
 };
+// Danh sách sản phẩm đã có trong giỏ + tổng dự kiến, hiện ngay trong bảng chọn
+function renderPicked(newKey){
+  const box = $('shPicked'), go = $('shGo');
+  const show = cart.length && sh.mode !== 'buy';
+  box.hidden = go.hidden = !show;
+  $('shOk').classList.toggle('ghost', !!show);
+  if (!show) return;
+  const t = totals();
+  const note = [t.combo.off ? `Giảm giá set <span class="free">-${vnd(t.combo.off)}</span>` : '',
+    t.ship ? `Phí ship ${vnd(t.ship)} · mua thêm ${vnd(Math.max(0, FREE_SHIP_MIN - t.sub + t.combo.off))} để freeship` : '<span class="free">Miễn phí vận chuyển</span>'].filter(Boolean).join(' · ');
+  box.innerHTML = `<h4><span>Đã chọn (${t.count})</span><button id="pkCart">Xem giỏ hàng ›</button></h4>
+    <div class="pk-list">${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `
+      <div class="pk${i.key === newKey ? ' new' : ''}">
+        <img src="${IMG(colorImgs(p, i.color)[0])}" alt="">
+        <div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')} × ${i.qty}</small></div>
+        <b>${vnd(total)}</b>
+        <button class="rm2" data-pk="${idx}" aria-label="Bỏ sản phẩm này">×</button>
+      </div>`; }).join('')}</div>
+    <div class="pk-sum"><span>Tổng dự kiến</span><b>${vnd(t.total)}</b></div>
+    <div class="pk-note">${note}</div>`;
+  go.textContent = `Đặt hàng (${t.count})`;
+  box.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.pk, 1); save(); renderPicked(); });
+  $('pkCart').onclick = () => { closeAll(); openCart('cart'); };
+  const nw = box.querySelector('.pk.new'); if (nw) nw.scrollIntoView({block: 'nearest'});
+}
+$('shGo').onclick = () => { closeAll(); openCart('checkout'); };
 function closeAll(){ $('ov').classList.remove('on'); $('sheet').classList.remove('on'); }
 $('ov').onclick = closeAll;
 document.querySelector('[data-close]').onclick = closeAll;
