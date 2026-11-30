@@ -205,6 +205,20 @@ input,textarea{font:inherit}
 .sheet .inl .lbl{margin:0 0 10px;min-width:56px}
 .sheet .qty-row{padding:0}
 .sheet .qty-row .step button{height:28px}
+/* sát hơn nữa */
+.sheet .sh-top{padding:8px 14px}
+.sheet .sh-top .stock{line-height:1.35}
+.sheet .sh-top .price{font-size:18px}
+.sheet .sh-top > div{padding-right:18px}
+.sheet .sh-top .pr-line{column-gap:6px}
+.sheet .sh-body{padding:8px 14px 6px}
+.sheet .chips{margin-bottom:8px}
+.sheet .chip{padding:4px 9px}
+.sheet .lbl{margin:0 0 4px}
+.sheet .inl .lbl{margin:0 0 8px}
+.sheet .err:empty{display:none}
+.sheet .picked{padding:6px 14px 4px}
+.sheet .sh-foot{padding:8px 14px 10px}
 .x{position:absolute;right:10px;top:8px;width:32px;height:32px;font-size:22px;color:var(--muted)}
 .sh-body{padding:14px;overflow:auto}
 .lbl{font-weight:600;margin:4px 0 8px}
@@ -638,7 +652,7 @@ function syncSheet(){
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
   $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
-                           : `<span class="off">Giảm ${SALE_PCT}%</span>`;
+                           : `<span class="off">-${SALE_PCT}%</span>`;
   $('shName').textContent = p.name;
   $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
