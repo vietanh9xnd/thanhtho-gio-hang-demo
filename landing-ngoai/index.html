@@ -100,7 +100,7 @@ input,textarea{font:inherit}
 .vc.v3{background:#fff8e1;color:#b26a00}.vc.v3 b{background:#222;color:#ffd54a}
 
 /* price block extras */
-.save{display:inline-block;margin-top:4px;color:var(--brand);font-size:12px;border:1px dashed var(--brand);padding:0 6px;border-radius:3px}
+.save{display:inline-block;margin-bottom:6px;color:var(--brand);font-size:12px;border:1px dashed var(--brand);padding:0 6px;border-radius:3px}
 .badges{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .badges span{font-size:11px;padding:2px 6px;border-radius:2px;background:#fff7e6;color:#d46b08;border:1px solid #ffd591}
 .badges span:first-child{background:var(--brand);color:#fff;border-color:var(--brand)}
@@ -432,8 +432,8 @@ function renderPage(){
       <span class="vc v3"><b>Bonus</b>Hoàn tiền</span>
     </div>
     <div class="block">
-      <div class="price-row"><span class="price">${vnd(shown)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span></div>
       <span class="save">Tiết kiệm tới ${off}%</span>
+      <div class="price-row"><span class="price">${vnd(shown)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span></div>
       <div class="title">${esc(p.name)}</div>
       <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(p.sold)}</span><span class="free">Miễn phí vận chuyển</span></div>
       ${p.badges ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
