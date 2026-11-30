@@ -199,9 +199,12 @@ function sameText(a, b) {
   return x === 0;
 }
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
+// Tên dòng giống giỏ hàng: áo / váy lẻ → tên phân loại; Cả set → tên SP; loại khác → tên SP – phân loại
+const lineName = i => i.varId === 'ao' || i.varId === 'vay' ? i.variant : i.varId === 'set' ? i.product : i.product + ' – ' + i.variant;
 function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
-  return d.items.map(i => `• [${i.code}] ${i.product} – ${i.variant}${i.color ? ', ' + i.color : ''}, ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}`).join('\n') +
+  return d.items.map(i => `• ${lineName(i)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}` +
+    ` (Mã SP: ${i.skus && i.skus.length ? i.skus.join(' + ') : i.code})`).join('\n') +
     `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giảm giá: -${vnd(d.combo)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
 }
 
@@ -238,6 +241,7 @@ async function orderBody(env, d, abandoned, note) {
     const okParts = i.parts.length && i.parts.every((id, k) => pv[id] && !pv[id].is_hidden && !pv[id].is_locked &&
       String(pv[id].product && pv[id].product.display_id || '').toUpperCase() === (i.pos || [])[k]);
     if (okParts) {
+      i.skus = i.parts.map(id => pv[id].display_id || '').filter(Boolean);
       const sum = i.parts.reduce((s, id) => s + (Number(pv[id].retail_price) || 0), 0);
       i.parts.forEach(id => items.push({ variation_id: id, product_id: pv[id].product_id, quantity: i.qty }));
       // Combo (ví dụ "Cả set" = áo + váy) rẻ hơn mua lẻ → phần chênh thành giảm giá (tối đa 25%)
@@ -257,7 +261,7 @@ async function orderBody(env, d, abandoned, note) {
     shipping_address: { full_name: d.name, phone_number: d.phone, address: d.address, full_address: d.address },
     shipping_fee: d.ship,
     is_free_shipping: d.ship === 0,
-    note
+    note: typeof note === 'function' ? note(d) : note             // ghi chú tạo sau khi đã có mã mẫu mã POS
   };
   // Chỉ gửi items khi mọi món đều nối được sang mẫu mã Pancake, tránh đơn thiếu món (thiếu thì chỉ ghi chú).
   discount += d.combo || 0;                                           // giảm giá set áo + váy mua lẻ
@@ -365,7 +369,7 @@ async function createDueDrafts(env) {
     if (!claim.meta || claim.meta.changes !== 1) continue;      // khách vừa đặt thật / đã có lượt khác xử lý
     try {
       const d = JSON.parse(r.data);
-      const o = await pos(env, 'POST', '/orders', await orderBody(env, d, true, draftNote(d)));
+      const o = await pos(env, 'POST', '/orders', await orderBody(env, d, true, draftNote));
       // nếu khách vừa đặt thật đúng lúc này thì dòng chờ đã bị xoá → câu lệnh không đổi gì, đơn nháp để nhân viên tự xử lý
       const st = await DB.prepare("UPDATE drafts SET state = 'created', pancake_id = ? WHERE sid = ? AND state = 'creating' AND updated_at = ?").bind(String(o.id), r.sid, r.updated_at).run();
       // khách sửa thêm đúng lúc đang tạo nháp → phần sửa mới bắt đầu chờ lại (có thể thành 1 đơn nháp mới)
@@ -384,7 +388,7 @@ async function placeOrder(env, d) {
   // Xoá phần chờ của khách: chưa quá hạn thì sẽ KHÔNG có đơn nháp; đã có đơn nháp thì giữ nguyên đơn đó.
   const DB = await db(env);
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
-  const note = `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const note = () => `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await pos(env, 'POST', '/orders', await orderBody(env, d, false, note));
   return { ok: true, order_id: String(o.id), total: d.total };
 }

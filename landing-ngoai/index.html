@@ -598,8 +598,8 @@ async function placeOrder(){
       return;
     }
   }
-  const txt = `Khách: ${f.full_name} · ${f.phone_number}\nĐ/c: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
-    body.items.map(i => `• [${i.code}] ${i.product} — ${i.variant}${i.color ? ", " + i.color : ""}, ${i.size} × ${i.qty} = ${vnd(i.price*i.qty)}`).join('\n') +
+  const txt = `Khách: ${f.full_name}\nSĐT: ${f.phone_number}\nĐịa chỉ: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
+    cart.map(i => { const {p, v, total} = lineInfo(i); return `• ${lineName(p, v)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(total)}`; }).join('\n') +
     `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
