@@ -13,6 +13,12 @@
  *   DRAFT_TAG        (Text, tuỳ chọn) thẻ gắn cho đơn nháp, mặc định "Draft form"
  *   VARIATIONS       (Text, tuỳ chọn) JSON nối sản phẩm landing → mẫu mã Pancake,
  *                              ví dụ {"TT037|ao":"<variation_id>"}; chưa có thì sản phẩm ghi trong ghi chú
+ *   ADMIN_TOKEN      (Secret) mật khẩu cho các trang tra cứu /kiem-tra, /san-pham, /nguon (thêm ?key=<mật khẩu>).
+ *                              Chưa cài thì các trang này bị tắt.
+ *   CATALOG_URL      (Text, tuỳ chọn) link landing để Worker đọc bảng giá (khối <script id="san-pham">),
+ *                              mặc định là landing trên GitHub Pages
+ *   RATE_ORDERS      (Text, tuỳ chọn) số đơn thật tối đa mỗi IP mỗi giờ, mặc định 10
+ *   RATE_SESSIONS    (Text, tuỳ chọn) số khách điền dở (phiên) tối đa mỗi IP mỗi giờ, mặc định 10
  *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
  *
@@ -22,13 +28,20 @@
  *   Quá DRAFT_MINUTES từ lần sửa cuối mà chưa xác nhận → lịch mỗi phút tạo ĐƠN NHÁP trong Pancake.
  *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
- *   GET /kiem-tra: kiểm tra API key, SHOP_ID, D1.
- *   GET /kho?sp=TT033,TT018-Q: mẫu mã đang bán (màu/size/giá/variation_id) cho landing.
- *   GET /san-pham?tim=TT033: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
- *   GET /nguon?don=9754: xem nguồn đơn của shop và của đơn 9754 (để điền SOURCE_PARENT).
+ *   GET /kho?sp=TT033,TT018-Q: mẫu mã đang bán (màu/size/variation_id) cho landing – chỉ mã có trong bảng giá.
+ *   Trang tra cứu (cần ?key=<ADMIN_TOKEN>):
+ *   GET /kiem-tra?key=…: kiểm tra API key, SHOP_ID, D1, bảng giá.
+ *   GET /san-pham?tim=TT033&key=…: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
+ *   GET /nguon?don=9754&key=…: xem nguồn đơn của shop và của đơn 9754 (để điền SOURCE_PARENT).
+ *
+ * An toàn:
+ *   - Giá, tên, miễn ship luôn lấy từ bảng giá của landing (CATALOG_URL), KHÔNG tin giá trình duyệt gửi lên.
+ *   - Mẫu mã POS khách chọn phải đúng mã SP đã nối trong "pos" của phân loại đó.
+ *   - Mỗi IP chỉ được gửi số đơn / số phiên giới hạn mỗi giờ (cần D1).
  */
 
 const API = 'https://pos.pages.fm/api/v1';
+const CATALOG_DEFAULT = 'https://vietanh9xnd.github.io/thanhtho-gio-hang-demo/landing-ngoai/';
 const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000;
 const PHONE_RE = /^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-46-9])\d{7}$/;
 const TAG_DRAFT = '[ĐƠN NHÁP – KHÁCH CHƯA BẤM ĐẶT HÀNG]';
@@ -52,8 +65,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     try {
-      if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
+      if (['/kiem-tra', '/san-pham', '/nguon'].includes(url.pathname)) {
+        if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
+        if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
+      }
+      if (url.pathname === '/kiem-tra' && req.method === 'GET') return reply(await check(env));
       if (url.pathname === '/san-pham' && req.method === 'GET') {
         const r = await products(env, url.searchParams.get('tim') || '');
         if (url.searchParams.get('json')) return reply(r);
@@ -67,10 +84,19 @@ export default {
       const d = clean(await req.json().catch(() => null));
       if (!d) return reply({ ok: false, error: 'Dữ liệu không hợp lệ' }, 400);
       if (!PHONE_RE.test(d.phone)) return reply({ ok: false, error: 'Số điện thoại không hợp lệ' }, 400);
+      const bad = await applyCatalog(env, d);
+      if (bad) return reply({ ok: false, error: bad }, 400);
 
-      if (url.pathname === '/nhap') return reply(await saveDraft(env, d));
+      const ip = req.headers.get('CF-Connecting-IP') || '';
+      if (url.pathname === '/nhap') {
+        if (!(await allow(env, ip, 'phien', d.sid, limit(env.RATE_SESSIONS))))
+          return reply({ ok: true, luu: false });                       // quá giới hạn: lặng lẽ bỏ qua nháp
+        return reply(await saveDraft(env, d));
+      }
       if (!d.name || d.name.length < 2 || !d.address || d.address.length < 5 || !d.items.length)
         return reply({ ok: false, error: 'Thiếu họ tên, địa chỉ hoặc sản phẩm' }, 400);
+      if (!(await allow(env, ip, 'don', crypto.randomUUID(), limit(env.RATE_ORDERS))))
+        return reply({ ok: false, error: 'Bạn đã đặt nhiều đơn trong 1 giờ. Vui lòng nhắn tin cho shop để được hỗ trợ' }, 429);
       return reply(await placeOrder(env, d));
     } catch (e) {
       return reply({ ok: false, error: String(e && e.message || e) }, 502);
@@ -93,14 +119,73 @@ function clean(b) {
     size: str(i.size, 40), qty: Math.max(1, Math.min(10, parseInt(i.qty, 10) || 1)),
     price: Math.max(0, Math.min(50000000, parseInt(i.price, 10) || 0)), free: !!i.free, color: str(i.color, 40),
     parts: (Array.isArray(i.parts) ? i.parts : []).slice(0, 5).map(x => str(x, 40)).filter(x => /^[0-9a-f-]{36}$/i.test(x))
-  })).filter(i => i.product);
-  const sub = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const ship = !items.length || sub >= FREE_SHIP_MIN || items.some(i => i.free) ? 0 : SHIP_FEE;
+  })).filter(i => i.code);
   const sid = str(b.session, 40);
   return {
     name: str(b.full_name, 80), phone, address: str(b.address, 300), note: str(b.note, 500),
-    sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), src: str(b.src, 20).replace(/[^A-Za-z0-9_-]/g, ''), items, sub, ship, total: sub + ship
+    sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), src: str(b.src, 20).replace(/[^A-Za-z0-9_-]/g, '').toUpperCase(),
+    items, sub: 0, ship: 0, total: 0
   };
+}
+function totalsOf(d) {
+  d.sub = d.items.reduce((s, i) => s + i.price * i.qty, 0);
+  d.ship = !d.items.length || d.sub >= FREE_SHIP_MIN || d.items.some(i => i.free) ? 0 : SHIP_FEE;
+  d.total = d.sub + d.ship;
+}
+
+/* ---------- Bảng giá: đọc từ khối <script id="san-pham"> của landing (nguồn duy nhất, chủ shop sửa trên GitHub) ---------- */
+let catalogCache = null;
+async function catalog(env) {
+  if (catalogCache && Date.now() - catalogCache.at < 5 * 60000) return catalogCache.data;
+  try {
+    const r = await fetch(env.CATALOG_URL || CATALOG_DEFAULT, { cf: { cacheTtl: 60 } });
+    const html = await r.text();
+    const m = r.ok && html.match(/<script[^>]*id=["']san-pham["'][^>]*>([\s\S]*?)<\/script>/i);
+    const data = m && JSON.parse(m[1]);
+    if (data && typeof data === 'object' && Object.keys(data).length) { catalogCache = { at: Date.now(), data }; return data; }
+  } catch (e) {}
+  return catalogCache ? catalogCache.data : null;                   // lỗi mạng: dùng bản cũ nếu có
+}
+// Thay tên / giá / miễn ship bằng dữ liệu trong bảng giá. Trả về câu báo lỗi nếu có món không hợp lệ.
+async function applyCatalog(env, d) {
+  const cat = await catalog(env);
+  if (!cat) {                                                         // không đọc được bảng giá: vẫn nhận đơn nhưng đánh dấu
+    d.unverified = true;
+    d.items.forEach(i => { i.parts = []; i.product = i.product || i.code; });
+    totalsOf(d);
+    return '';
+  }
+  for (const i of d.items) {
+    const p = cat[i.code], v = p && (p.vars || []).find(x => x.id === i.varId);
+    if (!v) return 'Sản phẩm ' + i.code + ' không còn bán. Bạn tải lại trang giúp shop nhé';
+    i.product = str(p.name, 120); i.variant = str(v.n, 80);
+    i.price = Math.max(0, parseInt(v.p, 10) || 0); i.free = !!v.free;
+    i.pos = (p.pos && p.pos[i.varId] || []).map(x => String(x).toUpperCase());
+    if (i.parts.length !== i.pos.length) i.parts = [];                // phải đủ đúng số món đã nối
+  }
+  if (d.src && !cat[d.src]) d.src = '';                               // nguồn đơn chỉ theo mã có thật
+  totalsOf(d);
+  return '';
+}
+
+/* ---------- Giới hạn mỗi IP (bảng hits trong D1) ---------- */
+const limit = v => Math.max(1, parseInt(v, 10) || 10);
+async function allow(env, ip, kind, key, max) {
+  const DB = await db(env);
+  if (!DB || !ip) return true;
+  const since = Date.now() - 3600000;
+  const seen = await DB.prepare('SELECT 1 FROM hits WHERE ip = ? AND kind = ? AND k = ? AND at > ?').bind(ip, kind, key, since).first();
+  if (seen) return true;                                              // cùng phiên gửi lại: không tính thêm
+  const c = await DB.prepare('SELECT COUNT(*) n FROM hits WHERE ip = ? AND kind = ? AND at > ?').bind(ip, kind, since).first();
+  if (c && c.n >= max) return false;
+  await DB.prepare('INSERT INTO hits (ip, kind, k, at) VALUES (?, ?, ?, ?)').bind(ip, kind, key, Date.now()).run();
+  return true;
+}
+function sameText(a, b) {
+  a = String(a); b = String(b);
+  let x = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) x |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return x === 0;
 }
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 function cartText(d) {
@@ -138,7 +223,10 @@ async function orderBody(env, d, abandoned, note) {
   }
   const items = []; let allOk = true, discount = 0;
   for (const i of d.items) {
-    if (i.parts.length && i.parts.every(id => pv[id])) {
+    // mỗi mẫu mã phải thuộc đúng mã SP POS đã nối cho phân loại này (theo thứ tự), còn bán
+    const okParts = i.parts.length && i.parts.every((id, k) => pv[id] && !pv[id].is_hidden && !pv[id].is_locked &&
+      String(pv[id].product && pv[id].product.display_id || '').toUpperCase() === (i.pos || [])[k]);
+    if (okParts) {
       const sum = i.parts.reduce((s, id) => s + (Number(pv[id].retail_price) || 0), 0);
       i.parts.forEach(id => items.push({ variation_id: id, product_id: pv[id].product_id, quantity: i.qty }));
       // Combo (ví dụ "Cả set" = áo + váy) rẻ hơn mua lẻ → phần chênh thành giảm giá (tối đa 25%)
@@ -224,7 +312,8 @@ async function sources(env, orderId, names) {
   } catch (e) { out.nguon = 'Không đọc được danh sách nguồn: ' + e.message; }
   return out;
 }
-const draftNote = d => `${TAG_DRAFT}\n${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+const WARN = d => d.unverified ? '⚠ CHƯA KIỂM TRA ĐƯỢC GIÁ (Worker không đọc được bảng giá) – nhân viên đối chiếu giá trước khi gửi\n' : '';
+const draftNote = d => `${TAG_DRAFT}\n${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
 
 /* ---------- D1: giữ thông tin khách điền dở ---------- */
 let tableReady = false;
@@ -232,6 +321,8 @@ async function db(env) {
   if (!env.DB) return null;
   if (!tableReady) {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS drafts (sid TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL, state TEXT NOT NULL, pancake_id TEXT)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS hits (ip TEXT NOT NULL, kind TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip, kind, at)').run();
     tableReady = true;
   }
   return env.DB;
@@ -273,6 +364,7 @@ async function createDueDrafts(env) {
   }
   // dọn: đơn nháp đã tạo quá 30 ngày
   await DB.prepare("DELETE FROM drafts WHERE state = 'created' AND updated_at < ?").bind(now - 30 * 86400000).run();
+  await DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - 2 * 3600000).run();
 }
 
 async function placeOrder(env, d) {
@@ -280,7 +372,7 @@ async function placeOrder(env, d) {
   // Xoá phần chờ của khách: chưa quá hạn thì sẽ KHÔNG có đơn nháp; đã có đơn nháp thì giữ nguyên đơn đó.
   const DB = await db(env);
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
-  const note = `${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const note = `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await pos(env, 'POST', '/orders', await orderBody(env, d, false, note));
   return { ok: true, order_id: String(o.id), total: d.total };
 }
@@ -301,7 +393,9 @@ async function check(env) {
       d1 = 'D1 đã nối · ' + ((c.results || []).map(x => x.state + ': ' + x.n).join(', ') || 'chưa có khách điền dở');
     }
   } catch (e) { d1 = 'D1 lỗi: ' + e.message; }
-  return { ok: true, ket_qua: 'API key và SHOP_ID đều đúng', d1, cho_don_nhap: minutes(env) + ' phút' };
+  const cat = await catalog(env);
+  return { ok: true, ket_qua: 'API key và SHOP_ID đều đúng', d1, cho_don_nhap: minutes(env) + ' phút',
+    bang_gia: cat ? 'Đọc được ' + Object.keys(cat).length + ' sản phẩm: ' + Object.keys(cat).join(', ') : 'KHÔNG đọc được bảng giá từ ' + (env.CATALOG_URL || CATALOG_DEFAULT) };
 }
 
 /* ---------- /san-pham: tra mẫu mã trong kho Pancake POS ---------- */
@@ -336,13 +430,16 @@ const stockCache = {};
 async function stock(env, sps) {
   if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return { ok: false, error: 'Chưa cài PANCAKE_API_KEY / SHOP_ID' };
   const out = {};
-  for (const sp of sps.split(',').map(x => str(x, 30).toUpperCase()).filter(Boolean).slice(0, 6)) {
+  // chỉ trả mã SP đã nối trong bảng giá (không cho dò cả kho), không trả số tồn
+  const cat = await catalog(env) || {};
+  const linked = new Set(Object.values(cat).flatMap(p => Object.values(p.pos || {}).flat()).map(x => String(x).toUpperCase()));
+  for (const sp of sps.split(',').map(x => str(x, 30).toUpperCase()).filter(x => linked.has(x)).slice(0, 6)) {
     const c = stockCache[sp];
     if (c && Date.now() - c.at < 5 * 60000) { out[sp] = c.data; continue; }
     const list = await pos(env, 'GET', `/products/variations?search=${encodeURIComponent(sp)}&page_size=100`);
     const data = (Array.isArray(list) ? list : [])
       .filter(v => v.product && String(v.product.display_id || '').toUpperCase() === sp && !v.is_hidden && !v.is_locked)
-      .map(v => ({ id: v.id, gia: v.retail_price, ton: v.remain_quantity,
+      .map(v => ({ id: v.id, gia: v.retail_price,
         attrs: Object.fromEntries((v.fields || []).map(f => [String(f.name).trim().toUpperCase(), String(f.value).trim()])) }));
     stockCache[sp] = { at: Date.now(), data };
     out[sp] = data;

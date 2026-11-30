@@ -233,34 +233,23 @@ input,textarea{font:inherit}
 
 <div class="toast" id="toast"><div class="t1" id="tIco">✓</div><div class="t2" id="tTxt"></div></div>
 
+<!-- ===== DỮ LIỆU SẢN PHẨM: tên, phân loại (id, n = tên, p = giá, free = miễn ship), "pos" = nối kho Pancake POS.
+     Worker đọc chính khối này để tính giá đơn, nên giá khách thấy và giá trên đơn luôn khớp. ===== -->
+<script type="application/json" id="san-pham">
+{
+  "TT037": {"name": "Áo blazer vạt kiểu kèm chân váy nhung", "old": 970000, "sold": "5.3K", "imgs": ["4c/2a/40/a5/01c4fe9c8f540b0f79d22a1cdbc51057fb69590604a3bddd717c2655-w:876-h:1280-l:73174-t:image/jpeg.jpg", "dd/fc/0c/4c/c290e36d74393bc0d1da49a88ec87b23b1a78f219e23e2931f08b687-w:1040-h:1280-l:101755-t:image/jpeg.jpg", "90/29/21/4e/5aa1746a67ae304224c6dbde026de045488e0a6d546e4105eb988415-w:787-h:1280-l:71273-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo blazer", "p": 680000}, {"id": "vay", "n": "Chân váy nhung", "p": 390000}, {"id": "set", "n": "Cả set", "p": 990000, "free": true}], "desc": "Set gồm áo khoác dạ nữ dáng ngắn ngang hông kèm đai và chân váy nhung ngắn. Áo nâu socola, cúc kim loại hình trái tim; chân váy chữ A đen, phom trơn tối giản."},
+  "TT036": {"name": "Set áo lửng viền bèo & chân váy bút chì", "old": 970000, "sold": "4.1K", "imgs": ["bb/b3/f3/55/821ea90514897a97158aa87fdb01773c0b27dcbdc91768ccd3def598-w:1316-h:2048-l:240722-t:image/jpeg.jpg", "76/56/83/b5/138c7f079c28b939cf92d91b2020c767a4823b51234aa3c67cbddc8b-w:1306-h:2048-l:292028-t:image/jpeg.jpg"], "vars": [{"id": "1set", "n": "1 set", "p": 680000}, {"id": "2set", "n": "Combo 2 set", "p": 1250000, "free": true}], "desc": "Set áo lửng viền bèo phối chân váy bút chì, tôn dáng, phù hợp đi làm, đi chơi."},
+  "TT035": {"name": "Áo Blazer tôn dáng", "old": 785000, "sold": "3.8K", "imgs": ["09/a3/07/05/23d6da50308889f14ec41df3a7d62959a44ff4de4668334f0e84bd05-w:1306-h:2048-l:178698-t:image/jpeg.jpg", "56/84/70/21/93a620e55213d97d9f46b96d26633f9381fd2d73d2494d3dfbcd32f7-w:1306-h:2048-l:140942-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo blazer (tặng áo 2 dây)", "p": 550000}, {"id": "vay", "n": "Chân váy", "p": 350000}, {"id": "set", "n": "Cả set", "p": 850000, "free": true}], "desc": "Áo blazer form tôn dáng, tặng kèm áo 2 dây."},
+  "TT034": {"name": "Set đồ dạ Tweed phong cách sang trọng", "old": 1400000, "sold": "2.6K", "imgs": ["b3/5f/1a/8c/138aa4d0ffa0d12d8a2a97d1dc48a118652be14fc9761c455ca2aeee-w:1260-h:2296-l:479562-t:image/jpeg.jpg", "18/65/6a/f9/e73c657a3651feb1ba28cd9f3f3d3966c394d1247095a0fe87aaf7cb-w:1260-h:2296-l:488358-t:image/jpeg.jpg"], "vars": [{"id": "1set", "n": "1 set", "p": 980000}, {"id": "2set", "n": "Combo 2 set", "p": 1850000, "free": true}], "desc": "Set dạ Tweed sang trọng, chuẩn chất thu đông."},
+  "TT033": {"name": "Set áo ren hoa & chân váy lụa", "old": 615000, "sold": "4.4K", "imgs": ["f9/ba/36/60/5769415a1605d1ae8487a1c8cbb60828c60301a095a339254222cf3e-w:1080-h:1920-l:262505-t:image/jpeg.jpg", "7a/b4/f6/1e/b4d76b94f9e5ffad78dc93767c9ec0e5303e0b88471e0edfb129675c-w:1080-h:1920-l:282734-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo ren hoa", "p": 430000}, {"id": "vay", "n": "Chân váy lụa", "p": 390000}, {"id": "set", "n": "Cả set", "p": 770000, "free": true}], "pos": {"ao": ["TT033"], "vay": ["TT018-Q"], "set": ["TT033", "TT018-Q"]}, "desc": "Set áo ren hoa nữ tính phối chân váy lụa mềm."}
+}
+</script>
 <script>
-/* ===== DỮ LIỆU SẢN PHẨM (lấy từ các landing TT033–TT037) ===== */
+/* ===== DỮ LIỆU SẢN PHẨM: sửa trong khối <script id="san-pham"> ở trên ===== */
+const PRODUCTS = JSON.parse(document.getElementById('san-pham').textContent);
 const IMG = p => 'https://content.pancake.vn/web-media-264/fwebp80/' + p;
 const SIZES = ['S (40-48kg)','M (48-55kg)','L (55-60kg)','XL (60-68kg)'];
-const PRODUCTS = {
-  TT037:{name:'Áo blazer vạt kiểu kèm chân váy nhung',old:970000,sold:'5.3K',
-    imgs:['4c/2a/40/a5/01c4fe9c8f540b0f79d22a1cdbc51057fb69590604a3bddd717c2655-w:876-h:1280-l:73174-t:image/jpeg.jpg','dd/fc/0c/4c/c290e36d74393bc0d1da49a88ec87b23b1a78f219e23e2931f08b687-w:1040-h:1280-l:101755-t:image/jpeg.jpg','90/29/21/4e/5aa1746a67ae304224c6dbde026de045488e0a6d546e4105eb988415-w:787-h:1280-l:71273-t:image/jpeg.jpg'],
-    vars:[{id:'ao',n:'Áo blazer',p:680000},{id:'vay',n:'Chân váy nhung',p:390000},{id:'set',n:'Cả set',p:990000,free:true}],
-    desc:'Set gồm áo khoác dạ nữ dáng ngắn ngang hông kèm đai và chân váy nhung ngắn. Áo nâu socola, cúc kim loại hình trái tim; chân váy chữ A đen, phom trơn tối giản.'},
-  TT036:{name:'Set áo lửng viền bèo & chân váy bút chì',old:970000,sold:'4.1K',
-    imgs:['bb/b3/f3/55/821ea90514897a97158aa87fdb01773c0b27dcbdc91768ccd3def598-w:1316-h:2048-l:240722-t:image/jpeg.jpg','76/56/83/b5/138c7f079c28b939cf92d91b2020c767a4823b51234aa3c67cbddc8b-w:1306-h:2048-l:292028-t:image/jpeg.jpg'],
-    vars:[{id:'1set',n:'1 set',p:680000},{id:'2set',n:'Combo 2 set',p:1250000,free:true}],
-    desc:'Set áo lửng viền bèo phối chân váy bút chì, tôn dáng, phù hợp đi làm, đi chơi.'},
-  TT035:{name:'Áo Blazer tôn dáng',old:785000,sold:'3.8K',
-    imgs:['09/a3/07/05/23d6da50308889f14ec41df3a7d62959a44ff4de4668334f0e84bd05-w:1306-h:2048-l:178698-t:image/jpeg.jpg','56/84/70/21/93a620e55213d97d9f46b96d26633f9381fd2d73d2494d3dfbcd32f7-w:1306-h:2048-l:140942-t:image/jpeg.jpg'],
-    vars:[{id:'ao',n:'Áo blazer (tặng áo 2 dây)',p:550000},{id:'vay',n:'Chân váy',p:350000},{id:'set',n:'Cả set',p:850000,free:true}],
-    desc:'Áo blazer form tôn dáng, tặng kèm áo 2 dây.'},
-  TT034:{name:'Set đồ dạ Tweed phong cách sang trọng',old:1400000,sold:'2.6K',
-    imgs:['b3/5f/1a/8c/138aa4d0ffa0d12d8a2a97d1dc48a118652be14fc9761c455ca2aeee-w:1260-h:2296-l:479562-t:image/jpeg.jpg','18/65/6a/f9/e73c657a3651feb1ba28cd9f3f3d3966c394d1247095a0fe87aaf7cb-w:1260-h:2296-l:488358-t:image/jpeg.jpg'],
-    vars:[{id:'1set',n:'1 set',p:980000},{id:'2set',n:'Combo 2 set',p:1850000,free:true}],
-    desc:'Set dạ Tweed sang trọng, chuẩn chất thu đông.'},
-  TT033:{name:'Set áo ren hoa & chân váy lụa',old:615000,sold:'4.4K',
-    imgs:['f9/ba/36/60/5769415a1605d1ae8487a1c8cbb60828c60301a095a339254222cf3e-w:1080-h:1920-l:262505-t:image/jpeg.jpg','7a/b4/f6/1e/b4d76b94f9e5ffad78dc93767c9ec0e5303e0b88471e0edfb129675c-w:1080-h:1920-l:282734-t:image/jpeg.jpg'],
-    vars:[{id:'ao',n:'Áo ren hoa',p:430000},{id:'vay',n:'Chân váy lụa',p:390000},{id:'set',n:'Cả set',p:770000,free:true}],
-    /* nối kho Pancake POS: phân loại → mã sản phẩm trong POS (màu/size/mẫu mã lấy trực tiếp từ POS) */
-    pos:{ao:['TT033'], vay:['TT018-Q'], set:['TT033','TT018-Q']},
-    desc:'Set áo ren hoa nữ tính phối chân váy lụa mềm.'}
-};
+
 const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
 /* ===== CẤU HÌNH GỬI ĐƠN =====
    WORKER_URL: địa chỉ Cloudflare Worker (ví dụ https://thanhtho-don.xxx.workers.dev).
