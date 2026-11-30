@@ -30,6 +30,13 @@ input,textarea{font:inherit}
 .hdr.scrolled{box-shadow:0 6px 18px rgba(90,60,35,.10)}
 .hdr .logo{display:flex;justify-content:center;align-items:center;min-width:0}
 .hdr .logo img{height:50px;width:auto;max-width:100%;display:block}
+/* logo.png 713×200: biểu tượng ở cột 0–187, chữ từ cột 188 (dòng 20 trở xuống) → cắt bằng CSS: biểu tượng giữ cỡ cũ (×0.25), chữ ×0.33 */
+.hdr .logo .lg-ic{width:47px;height:50px;flex:0 0 47px;background:url(logo.png) 0 0/178.25px 50px no-repeat}
+.hdr .logo .lg-tx{width:173px;height:59.4px;flex:0 0 173px;margin-left:3px;background:url(logo.png) -62px -6.6px/235.3px 66px no-repeat}
+/* dải ưu đãi ghim dưới header */
+.promo{position:sticky;top:66px;z-index:19}
+.hdr.scrolled{box-shadow:none}
+.hdr.scrolled + .promo{box-shadow:0 6px 18px rgba(90,60,35,.14)}
 .cart-btn{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#2b2420;background:#fff;border:1px solid #eadccf;box-shadow:0 2px 6px rgba(90,60,35,.08);transition:background .2s,transform .15s}
 .cart-btn:hover{background:#fff6ef}
 .cart-btn:active{transform:scale(.94)}
@@ -324,7 +331,7 @@ input,textarea{font:inherit}
 
   <header class="hdr">
     <span class="hd-side" aria-hidden="true"></span>
-    <a class="logo" href="#" id="logoLink" aria-label="THANH THỎ Clothing – về đầu trang"><img src="logo.png" alt="THANH THỎ Clothing" width="214" height="60"></a>
+    <a class="logo" href="#" id="logoLink" aria-label="THANH THỎ Clothing – về đầu trang"><span class="lg-ic" aria-hidden="true"></span><span class="lg-tx" role="img" aria-label="THANH THỎ Clothing"></span></a>
     <button class="cart-btn" id="cartBtn" aria-label="Mở giỏ hàng">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
       <span class="badge" id="badge" hidden>0</span>
