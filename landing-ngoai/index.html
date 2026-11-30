@@ -598,12 +598,15 @@ async function placeOrder(){
       return;
     }
   }
-  const txt = `Khách: ${f.full_name}\nSĐT: ${f.phone_number}\nĐịa chỉ: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
+  // thông tin khách điền: in đậm (đã esc từng phần)
+  const B = s => '<b>' + esc(s) + '</b>';
+  const head = `Khách: ${B(f.full_name)}\nSĐT: ${B(f.phone_number)}\nĐịa chỉ: ${B(f.address)}${f.note ? '\nGhi chú: ' + B(f.note) : ''}\n\n`;
+  const txt = '' +
     cart.map(i => { const {p, v, total} = lineInfo(i); return `• ${lineName(p, v)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(total)}`; }).join('\n') +
     `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
-  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;
+  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;
   $('cSum').style.display = 'none';
   cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, null); lastDraft = ''; ordering = false;
   $('again').onclick = () => { $('cart').classList.remove('on'); view = 'cart'; };
