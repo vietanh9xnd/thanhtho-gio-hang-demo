@@ -66,7 +66,7 @@ export default {
 
     try {
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
-      if (['/kiem-tra', '/san-pham', '/nguon'].includes(url.pathname)) {
+      if (['/kiem-tra', '/san-pham', '/nguon', '/don'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
         if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
       }
@@ -77,6 +77,7 @@ export default {
         return new Response(productsHtml(r, url.searchParams.get('tim') || ''), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
       if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don'), url.searchParams.get('ten')));
+      if (url.pathname === '/don' && req.method === 'GET') return reply(await orderMoney(env, url.searchParams.get('id')));
       if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
       if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return reply({ ok: false, error: 'Worker chưa cài PANCAKE_API_KEY / SHOP_ID' }, 500);
@@ -275,6 +276,15 @@ async function orderBody(env, d, abandoned, note) {
   if (abandoned) body.is_webcake_abandoned_cart = true;              // giống đơn nháp Webcake
   if (abandoned) { const t = await draftTag(env); if (t) body.tags = [t]; }
   return body;
+}
+
+/* ---------- /don?id=9854: xem các trường tiền của 1 đơn (để biết ô "Giảm giá" lưu ở trường nào) ---------- */
+async function orderMoney(env, id) {
+  if (!/^\d{1,12}$/.test(id || '')) return { ok: false, error: 'Thêm ?id=<mã đơn>' };
+  const o = await pos(env, 'GET', `/orders/${id}`);
+  const money = /disc|total|price|money|surcharge|fee|cod|promo|voucher|coupon|amount|paid|prepaid|transfer|deduct|reduce|sale/i;
+  const pick = x => Object.fromEntries(Object.entries(x || {}).filter(([k, v]) => money.test(k) && (v === null || typeof v !== 'object')));
+  return { ok: true, id: o.id, don: pick(o), san_pham: (o.items || []).map(it => ({ ma: it.variation_info && it.variation_info.display_id, ...pick(it) })) };
 }
 
 /* ---------- Tạo đơn + đặt ô "Giảm giá" của đơn ----------
