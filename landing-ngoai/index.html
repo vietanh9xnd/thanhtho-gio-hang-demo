@@ -495,7 +495,8 @@ function renderCart(){
       <div class="item">
         <img src="${IMG(p.imgs[0])}" alt="">
         <div class="info">
-          <div class="nm">[${esc(lineCode(i))}] ${esc(lineName(p, v))}${i.color ? ' · màu ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
+          <div class="nm">${esc(lineName(p, v))}${i.color ? ' · màu ' + esc(i.color) : ''} · Size ${esc(i.size)}</div>
+          <div class="src">Mã SP: ${esc(lineCode(i))}</div>
           <div class="bot">
             <span class="pr">${vnd(total)}</span>
             <div class="step"><button data-dec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button data-inc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>
