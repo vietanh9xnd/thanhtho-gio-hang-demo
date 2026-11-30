@@ -279,8 +279,8 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .pk .n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk .n small{color:var(--muted)}
 .pk b{font-weight:600;white-space:nowrap}
-.pk .rm2{width:26px;height:26px;color:#b5b5b5;font-size:17px;line-height:1;flex:0 0 26px}
-.pk .rm2:hover{color:var(--brand)}
+.pk .rm2{flex:0 0 auto;padding:6px 2px 6px 8px;color:#888;font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+.pk .rm2:hover,.pk .rm2:active{color:var(--brand)}
 .pk.new{animation:pkIn 1.2s ease}
 @keyframes pkIn{0%{background:#ffe2d6}100%{background:transparent}}
 .pk-sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-top:7px;margin-top:3px;border-top:1px solid #eadfd6}
@@ -718,7 +718,7 @@ function renderPicked(newKey){
         <img src="${IMG(colorImgs(p, i.color)[0])}" alt="">
         <div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')} × ${i.qty}</small></div>
         <b>${vnd(total)}</b>
-        <button class="rm2" data-pk="${idx}" aria-label="Bỏ sản phẩm này">×</button>
+        <button class="rm2" data-pk="${idx}" aria-label="Xóa sản phẩm này">Xóa</button>
       </div>`; }).join('')}</div>
     <div class="pk-sum"><span>Tổng dự kiến</span><b>${vnd(t.total)}</b></div>
     <div class="pk-note">${note}</div>`;
