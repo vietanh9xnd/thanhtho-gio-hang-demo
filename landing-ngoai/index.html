@@ -277,12 +277,28 @@ function addToCart(code, varId, size, qty, color, parts){
   save();
 }
 function lineInfo(i){ const p = PRODUCTS[i.code], v = p.vars.find(x => x.id === i.varId); return {p, v, total: v.p * i.qty}; }
+// Mua lẻ áo + váy cùng mã (kể cả khác size/màu) → tự tính giá "Cả set". Worker tính lại y hệt.
+function comboOf(items){
+  const out = {off: 0, n: 0, lines: []};
+  [...new Set(items.map(i => i.code))].forEach(code => {
+    const vs = PRODUCTS[code] && PRODUCTS[code].vars || [], f = id => vs.find(v => v.id === id);
+    const ao = f('ao'), vay = f('vay'), set = f('set');
+    if (!ao || !vay || !set || set.p >= ao.p + vay.p) return;
+    const q = id => items.filter(i => i.code === code && i.varId === id).reduce((s, i) => s + i.qty, 0);
+    const n = Math.min(q('ao'), q('vay'));
+    if (!n) return;
+    const off = n * (ao.p + vay.p - set.p);
+    out.off += off; out.n += n; out.lines.push({code, n, off});
+  });
+  return out;
+}
 function totals(){
   const sub = cart.reduce((s, i) => s + lineInfo(i).total, 0);
+  const combo = comboOf(cart), after = sub - combo.off;
   const hasFreeVar = cart.some(i => lineInfo(i).v.free);
-  const free = sub >= FREE_SHIP_MIN || hasFreeVar;
+  const free = after >= FREE_SHIP_MIN || hasFreeVar || combo.n > 0;
   const ship = cart.length ? (free ? 0 : SHIP_FEE) : 0;
-  return {sub, ship, total: sub + ship, free, count: cart.reduce((s, i) => s + i.qty, 0)};
+  return {sub, combo, ship, total: after + ship, free, count: cart.reduce((s, i) => s + i.qty, 0)};
 }
 function renderBadge(bump){
   const n = totals().count, b = $('badge');
@@ -449,6 +465,7 @@ function shipBar(t){
 }
 function sumHtml(t, btn){
   return `<div class="l"><span>Tạm tính (${t.count} sản phẩm)</span><span>${vnd(t.sub)}</span></div>
+    ${t.combo.off ? `<div class="l"><span>Giá set áo + váy (${t.combo.n} set)</span><span class="free">-${vnd(t.combo.off)}</span></div>` : ''}
     <div class="l"><span>Phí vận chuyển</span><span>${t.ship ? vnd(t.ship) : '<span class="free">Miễn phí</span>'}</span></div>
     <div class="l t"><span>Tổng thanh toán</span><b>${vnd(t.total)}</b></div>${btn}`;
 }
@@ -575,7 +592,7 @@ async function placeOrder(){
   }
   const txt = `Khách: ${f.full_name} · ${f.phone_number}\nĐ/c: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
     body.items.map(i => `• [${i.code}] ${i.product} — ${i.variant}${i.color ? ", " + i.color : ""}, ${i.size} × ${i.qty} = ${vnd(i.price*i.qty)}`).join('\n') +
-    `\n\nTạm tính: ${vnd(t.sub)}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
+    `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiá set áo + váy: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
   $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;

@@ -127,10 +127,21 @@ function clean(b) {
     items, sub: 0, ship: 0, total: 0
   };
 }
-function totalsOf(d) {
+function totalsOf(d, cat) {
   d.sub = d.items.reduce((s, i) => s + i.price * i.qty, 0);
-  d.ship = !d.items.length || d.sub >= FREE_SHIP_MIN || d.items.some(i => i.free) ? 0 : SHIP_FEE;
-  d.total = d.sub + d.ship;
+  // Mua lẻ áo + váy cùng mã (kể cả khác size/màu) → tính giá "Cả set" (giống landing)
+  d.combo = 0; d.comboN = 0;
+  if (cat) for (const code of new Set(d.items.map(i => i.code))) {
+    const vs = cat[code] && cat[code].vars || [], f = id => vs.find(v => v.id === id);
+    const ao = f('ao'), vay = f('vay'), set = f('set');
+    if (!ao || !vay || !set || !(set.p < ao.p + vay.p)) continue;
+    const q = id => d.items.filter(i => i.code === code && i.varId === id).reduce((s, i) => s + i.qty, 0);
+    const n = Math.min(q('ao'), q('vay'));
+    d.combo += n * (ao.p + vay.p - set.p); d.comboN += n;
+  }
+  const after = d.sub - d.combo;
+  d.ship = !d.items.length || after >= FREE_SHIP_MIN || d.items.some(i => i.free) || d.comboN > 0 ? 0 : SHIP_FEE;
+  d.total = after + d.ship;
 }
 
 /* ---------- Bảng giá: đọc từ khối <script id="san-pham"> của landing (nguồn duy nhất, chủ shop sửa trên GitHub) ---------- */
@@ -164,7 +175,7 @@ async function applyCatalog(env, d) {
     if (i.parts.length !== i.pos.length) i.parts = [];                // phải đủ đúng số món đã nối
   }
   if (d.src && !cat[d.src]) d.src = '';                               // nguồn đơn chỉ theo mã có thật
-  totalsOf(d);
+  totalsOf(d, cat);
   return '';
 }
 
@@ -191,7 +202,7 @@ const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
   return d.items.map(i => `• [${i.code}] ${i.product} – ${i.variant}${i.color ? ', ' + i.color : ''}, ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}`).join('\n') +
-    `\nTạm tính: ${vnd(d.sub)} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
+    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giá set áo + váy (${d.comboN} set): -${vnd(d.combo)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
 }
 
 /* ---------- gọi Pancake POS ---------- */
@@ -249,6 +260,7 @@ async function orderBody(env, d, abandoned, note) {
     note
   };
   // Chỉ gửi items khi mọi món đều nối được sang mẫu mã Pancake, tránh đơn thiếu món (thiếu thì chỉ ghi chú).
+  discount += d.combo || 0;                                           // giảm giá set áo + váy mua lẻ
   if (allOk && items.length) { body.items = items; if (discount) body.total_discount = discount; }
   const src = await orderSource(env, d.src, d.page);
   if (src) { body.order_sources = String(src.parent); body.account = src.account; body.account_name = src.name; }
