@@ -189,6 +189,22 @@ input,textarea{font:inherit}
 .sh-top > div{min-width:0;padding-right:22px}
 .sh-top .stock .off{font-size:11px;padding:0 5px;margin-left:2px}
 .sh-top .nm1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+/* bảng chọn gọn */
+.sheet .sh-top{padding:10px 14px;gap:10px}
+.sheet .sh-top img{width:76px;height:95px;margin-top:-30px}
+.sh-top .pr-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.sh-top .pr-line .price{line-height:1.2}
+.sheet .sh-body{padding:10px 14px}
+.sheet .lbl{font-size:13px;margin:0 0 6px}
+.sheet .chips{gap:6px;margin-bottom:10px}
+.sheet .chip{padding:5px 9px;font-size:12.5px}
+.sheet .chip small{font-size:11px}
+.sheet #shSizes{display:grid;grid-template-columns:repeat(4,1fr)}
+.sheet #shSizes .chip{padding:5px 2px;text-align:center;font-size:12px;white-space:nowrap}
+.sheet .inl{display:flex;align-items:center;gap:10px}
+.sheet .inl .lbl{margin:0 0 10px;min-width:56px}
+.sheet .qty-row{padding:0}
+.sheet .qty-row .step button{height:28px}
 .x{position:absolute;right:10px;top:8px;width:32px;height:32px;font-size:22px;color:var(--muted)}
 .sh-body{padding:14px;overflow:auto}
 .lbl{font-weight:600;margin:4px 0 8px}
@@ -322,17 +338,15 @@ input,textarea{font:inherit}
   <div class="sh-top">
     <img id="shImg" alt="">
     <div>
-      <div class="price" id="shPrice"></div>
-      <div class="stock" id="shOld"></div>
+      <div class="pr-line"><span class="price" id="shPrice"></span><span class="stock" id="shOld"></span></div>
+      <div class="stock nm1" id="shName"></div>
       <div class="stock" id="shSel">Chọn phân loại & size</div>
     </div>
     <button class="x" data-close aria-label="Đóng">×</button>
   </div>
   <div class="sh-body">
-    <div class="lbl">Phân loại</div>
-    <div class="chips" id="shVars"></div>
-    <div class="lbl" id="shColLbl" hidden>Màu sắc</div>
-    <div class="chips" id="shCols" hidden></div>
+    <div class="chips" id="shVars" aria-label="Phân loại"></div>
+    <div class="inl"><div class="lbl" id="shColLbl" hidden>Màu sắc</div><div class="chips" id="shCols" hidden></div></div>
     <div class="lbl">Kích cỡ</div>
     <div class="chips" id="shSizes"></div>
     <div class="qty-row">
@@ -623,8 +637,9 @@ function syncSheet(){
   if (sh.size && !okSizes.includes(sh.size)) sh.size = null;
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
-  $('shOld').innerHTML = (v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
-                            : `<span class="off">Giảm ${SALE_PCT}%</span>`) + `<div class="nm1">${esc(p.name)}</div>`;
+  $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
+                           : `<span class="off">Giảm ${SALE_PCT}%</span>`;
+  $('shName').textContent = p.name;
   $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
   $('shSizes').querySelectorAll('.chip').forEach(b => { b.classList.toggle('on', b.dataset.s === sh.size); b.disabled = !okSizes.includes(b.dataset.s); });
