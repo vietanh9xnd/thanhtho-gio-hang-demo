@@ -243,14 +243,14 @@ async function orderBody(env, d, abandoned, note) {
     if (okParts) {
       i.skus = i.parts.map(id => pv[id].display_id || '').filter(Boolean);
       const sum = i.parts.reduce((s, id) => s + (Number(pv[id].retail_price) || 0), 0);
-      i.parts.forEach(id => items.push({ variation_id: id, product_id: pv[id].product_id, quantity: i.qty }));
+      i.parts.forEach(id => items.push({ variation_id: id, product_id: pv[id].product_id, quantity: i.qty, _price: Number(pv[id].retail_price) || 0 }));
       // Combo (ví dụ "Cả set" = áo + váy) rẻ hơn mua lẻ → phần chênh thành giảm giá (tối đa 25%)
       const diff = (sum - i.price) * i.qty;
       if (diff > 0 && diff <= sum * i.qty * 0.25) discount += diff;
       continue;
     }
     const vid = map[i.code + '|' + i.varId + '|' + i.size] || map[i.code + '|' + i.varId];
-    if (vid) items.push({ variation_id: vid, quantity: i.qty }); else allOk = false;
+    if (vid) items.push({ variation_id: vid, quantity: i.qty, _price: i.price }); else allOk = false;
   }
   const body = {
     shop_id: Number(env.SHOP_ID),
@@ -265,7 +265,18 @@ async function orderBody(env, d, abandoned, note) {
   };
   // Chỉ gửi items khi mọi món đều nối được sang mẫu mã Pancake, tránh đơn thiếu món (thiếu thì chỉ ghi chú).
   discount += d.combo || 0;                                           // giảm giá set áo + váy mua lẻ
-  if (allOk && items.length) { body.items = items; if (discount) body.total_discount = discount; }
+  // POS bỏ qua total_discount khi tạo đơn → chia giảm giá vào từng sản phẩm (discount_each_product = giảm mỗi cái, cột "Khuyến mãi"); dòng số lượng nhỏ trước cho số tròn
+  if (allOk && items.length) {
+    let left = discount;
+    for (const it of [...items].sort((a, b) => a.quantity - b.quantity || b._price - a._price)) {
+      if (left <= 0) break;
+      const each = Math.min(it._price, Math.floor(left / it.quantity));
+      if (each > 0) { it.discount_each_product = each; it.is_discount_percent = false; left -= each * it.quantity; }
+    }
+    items.forEach(it => delete it._price);
+    body.items = items;
+    if (left > 0) body.total_discount = left;                         // phần lẻ không chia được (hiếm)
+  }
   const src = await orderSource(env, d.src, d.page);
   if (src) { body.order_sources = String(src.parent); body.account = src.account; body.account_name = src.name; }
   if (abandoned) body.is_webcake_abandoned_cart = true;              // giống đơn nháp Webcake
