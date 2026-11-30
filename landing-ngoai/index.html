@@ -353,7 +353,6 @@ input,textarea{font:inherit}
     <img id="shImg" alt="">
     <div>
       <div class="pr-line"><span class="price" id="shPrice"></span><span class="stock" id="shOld"></span></div>
-      <div class="stock nm1" id="shName"></div>
       <div class="stock" id="shSel">Chọn phân loại & size</div>
     </div>
     <button class="x" data-close aria-label="Đóng">×</button>
@@ -652,9 +651,7 @@ function syncSheet(){
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
   $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
-                           : `<span class="off">-${SALE_PCT}%</span>`;
-  $('shName').textContent = p.name;
-  $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
+                           : `<span class="off">-${SALE_PCT}%</span>`;  $('shSel').textContent = [v && v.n, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
   $('shVars').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === sh.varId));
   $('shSizes').querySelectorAll('.chip').forEach(b => { b.classList.toggle('on', b.dataset.s === sh.size); b.disabled = !okSizes.includes(b.dataset.s); });
   $('qVal').textContent = sh.qty;
