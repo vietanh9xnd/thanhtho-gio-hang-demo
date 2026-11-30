@@ -25,13 +25,13 @@ input,textarea{font:inherit}
 .err-box{background:#fff1f0;color:#b00020;border:1px solid #ffccc7;padding:10px 12px;border-radius:4px;margin:10px 0 0;font-size:13px}
 
 /* header */
-.hdr{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;height:60px;padding:0 10px 0 14px;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid #f0f0f0;transition:box-shadow .2s}
+.hdr{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:68px;padding:0 10px;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid #f0f0f0;transition:box-shadow .2s}
 .hdr.scrolled{box-shadow:0 2px 12px rgba(0,0,0,.08)}
-.hdr .logo{flex:1;display:flex;align-items:center;min-width:0}
-.hdr .logo img{height:42px;width:auto;display:block}
-.hd-ico,.cart-btn{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#1a1a1a}
-.hd-ico:hover,.cart-btn:hover{background:#f5f5f5}
-.hd-ico svg,.cart-btn svg{width:23px;height:23px;stroke:#1a1a1a}
+.hdr .logo{display:flex;justify-content:center;align-items:center;min-width:0}
+.hdr .logo img{height:54px;width:auto;max-width:100%;display:block}
+.cart-btn{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#1a1a1a}
+.cart-btn:hover{background:#f5f5f5}
+.cart-btn svg{width:24px;height:24px;stroke:#1a1a1a}
 .badge{position:absolute;top:1px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
 .badge[hidden]{display:none}
 .bump{animation:bump .45s ease}
@@ -235,10 +235,8 @@ input,textarea{font:inherit}
   <div class="ribbon" id="ribbon"><b>BẢN THỬ</b> · Đơn gửi thẳng về Pancake POS · Khi thử hãy ghi tên “TEST – XOÁ”</div>
 
   <header class="hdr">
-    <a class="logo" href="#" id="logoLink" aria-label="THANH THỎ Clothing – về đầu trang"><img src="logo.png" alt="THANH THỎ Clothing" width="168" height="47"></a>
-    <a class="hd-ico" href="tel:0967655775" aria-label="Gọi shop">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
-    </a>
+    <span class="hd-side" aria-hidden="true"></span>
+    <a class="logo" href="#" id="logoLink" aria-label="THANH THỎ Clothing – về đầu trang"><img src="logo.png" alt="THANH THỎ Clothing" width="214" height="60"></a>
     <button class="cart-btn" id="cartBtn" aria-label="Mở giỏ hàng">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
       <span class="badge" id="badge" hidden>0</span>
