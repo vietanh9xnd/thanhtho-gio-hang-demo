@@ -465,7 +465,7 @@ function shipBar(t){
 }
 function sumHtml(t, btn){
   return `<div class="l"><span>Tạm tính (${t.count} sản phẩm)</span><span>${vnd(t.sub)}</span></div>
-    ${t.combo.off ? `<div class="l"><span>Giá set áo + váy (${t.combo.n} set)</span><span class="free">-${vnd(t.combo.off)}</span></div>` : ''}
+    ${t.combo.off ? `<div class="l"><span>Giảm giá</span><span class="free">-${vnd(t.combo.off)}</span></div>` : ''}
     <div class="l"><span>Phí vận chuyển</span><span>${t.ship ? vnd(t.ship) : '<span class="free">Miễn phí</span>'}</span></div>
     <div class="l t"><span>Tổng thanh toán</span><b>${vnd(t.total)}</b></div>${btn}`;
 }
@@ -592,7 +592,7 @@ async function placeOrder(){
   }
   const txt = `Khách: ${f.full_name} · ${f.phone_number}\nĐ/c: ${f.address}${f.note?'\nGhi chú: '+f.note:''}\n\n` +
     body.items.map(i => `• [${i.code}] ${i.product} — ${i.variant}${i.color ? ", " + i.color : ""}, ${i.size} × ${i.qty} = ${vnd(i.price*i.qty)}`).join('\n') +
-    `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiá set áo + váy: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
+    `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
   $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;

@@ -202,7 +202,7 @@ const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
   return d.items.map(i => `• [${i.code}] ${i.product} – ${i.variant}${i.color ? ', ' + i.color : ''}, ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}`).join('\n') +
-    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giá set áo + váy (${d.comboN} set): -${vnd(d.combo)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
+    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giảm giá: -${vnd(d.combo)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
 }
 
 /* ---------- gọi Pancake POS ---------- */
