@@ -295,11 +295,11 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 /* cart page */
 .cart{position:fixed;top:0;bottom:0;left:50%;width:100%;max-width:480px;z-index:60;background:var(--bg);transform:translateX(calc(-50% + 100vw));visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;display:flex;flex-direction:column;box-shadow:0 0 24px rgba(0,0,0,.12)}
 .cart.on{transform:translateX(-50%);visibility:visible;transition:transform .25s ease,visibility 0s}
-.c-hdr{display:flex;align-items:center;gap:8px;padding:12px 10px;background:#fff;border-bottom:1px solid var(--line)}
-.c-hdr .back{display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 12px 0 7px;border:1.5px solid var(--brand);border-radius:17px;color:var(--brand);font-size:13.5px;font-weight:600;background:#fff;white-space:nowrap;flex:0 0 auto}
+.c-hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:12px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.c-hdr .back{justify-self:start;display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 12px 0 7px;border:1.5px solid var(--brand);border-radius:17px;color:var(--brand);font-size:13.5px;font-weight:600;background:#fff;white-space:nowrap;flex:0 0 auto}
 .c-hdr .back svg{width:16px;height:16px;stroke:var(--brand)}
 .c-hdr .back:active{background:var(--brand-soft)}
-.c-hdr h2{font-size:16px;flex:1}
+.c-hdr h2{font-size:16px;text-align:center;white-space:nowrap;grid-column:2}
 .c-body{flex:1;overflow:auto;padding-bottom:10px}
 .ship-bar{background:#fff;padding:10px 14px;margin-bottom:8px;font-size:13px}
 .prog{height:6px;background:#f0f0f0;border-radius:3px;margin-top:6px;overflow:hidden}
@@ -334,8 +334,11 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .fld.bad .msg{display:block}
 .cod{display:flex;align-items:center;gap:8px;border:1px solid var(--brand);background:var(--brand-soft);border-radius:4px;padding:10px 12px;color:var(--brand);font-weight:600}
 .mini{font-size:13px}
-.mini .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.mini .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .mini .r:last-child{border-bottom:0}
+.mini .r b{margin-left:auto;white-space:nowrap}
+.mini .rm2{flex:0 0 auto;margin-left:-4px;padding:6px 2px 6px 6px;color:#888;font-size:12.5px;text-decoration:underline;text-underline-offset:2px;background:none;border:0}
+.mini .rm2:hover,.mini .rm2:active{color:var(--brand)}
 .ok-box{text-align:center;padding:30px 18px}
 .ok-box .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;display:grid;place-items:center;margin:0 auto 12px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
@@ -798,11 +801,12 @@ function renderCart(){
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form"><h3>Phương thức thanh toán</h3><div class="cod">💵 Thanh toán khi nhận hàng (COD)</div></div>
-      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map(i => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b></div>`; }).join('')}</div>`;
+      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
     $('placeOrder').onclick = placeOrder;
+    body.querySelectorAll('[data-crm]').forEach(b => b.onclick = () => { saveForm(); cart.splice(+b.dataset.crm, 1); save(); renderCart(); if (cart.length) queueDraft(300); });
   }
 }
 function readForm(){
