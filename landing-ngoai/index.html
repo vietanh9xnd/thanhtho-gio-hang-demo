@@ -584,10 +584,17 @@ const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
 
 /* ===== THÔNG TIN SHOP (dùng chung mọi sản phẩm, lấy từ trang gốc thanhthoclothing.top) ===== */
-// "Đã bán": số gốc tính ngày 01/12/2026, mỗi ngày (giờ VN) +0.1k – cả shop (58.3k) lẫn từng sản phẩm ("sold" trong dữ liệu)
+// "Đã bán": số gốc tính ngày 01/12/2026 (giờ VN). Shop (58.3k) +0.2k mỗi ngày.
+// Từng sản phẩm ("sold" trong dữ liệu): mỗi ngày có đúng 2 lượt +0.1K chia lần lượt cho các mẫu đang hiện
+// (mẫu bán chạy hơn được tăng trước) → cộng các mẫu lại cũng tăng 0.2k/ngày, khớp với shop.
 const NGAY = () => Math.max(0, Math.floor((Date.now() + 7 * 3600e3 - Date.UTC(2026, 11, 1)) / 864e5));
-const DA_BAN = () => (58.3 + 0.1 * NGAY()).toFixed(1) + 'k';
-const SOLD = p => { const m = /^([\d.]+)\s*([kK])$/.exec(p.sold || ''); return m ? (parseFloat(m[1]) + 0.1 * NGAY()).toFixed(1) + m[2] : (p.sold || ''); };
+const DA_BAN = () => (58.3 + 0.2 * NGAY()).toFixed(1) + 'k';
+const SOLD = p => {
+  const m = /^([\d.]+)\s*([kK])$/.exec(p.sold || ''); if (!m) return p.sold || '';
+  const base = q => parseFloat(q.sold) || 0, order = SHOWN.slice().sort((a, b) => base(PRODUCTS[b]) - base(PRODUCTS[a]));
+  const i = order.findIndex(c => PRODUCTS[c] === p), luot = i < 0 ? 0 : Math.max(0, Math.ceil((2 * NGAY() - i) / order.length));
+  return (parseFloat(m[1]) + 0.1 * luot).toFixed(1) + m[2];
+};
 const SHOP = {
   ten: 'THANH THỎ - Clothing', diem: '4.9', hotline: '0967.655.775',
   anh: 'https://content.pancake.vn/1/s446x595/fwebp80/6d/9c/a3/20/61ea72752687f7a6c084bdfd75f4cf6c06fd7d76e49920f1a995202a-w:960-h:1280-l:138006-t:image/jpeg.jpg',
