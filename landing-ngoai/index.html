@@ -904,8 +904,8 @@ $('cart').addEventListener('touchend', e => {
 }, {passive: false});
 // Nút "Quay lại" trên trang: đổi màn ngay 1 lần bấm, lịch sử lùi theo sau
 $('cBack').onclick = () => {
-  if (view === 'checkout' && editing) {                         // đang sửa đơn → về giỏ của đơn
-    view = 'cart'; renderCart();
+  if (view === 'checkout' && editing) {                         // đang sửa đơn → thôi sửa, về danh sách đơn
+    exitEdit(); view = 'orders'; renderCart();
     if (hDepth >= 2) { hDepth--; history.back(); }
     return;
   }
@@ -982,7 +982,9 @@ function renderCart(){
       </form>
       <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><div class="ctl"><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>${editing && cart.length < 2 ? '' : `<button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button>`}</div></div></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">${editing ? 'Cập nhật đơn' : 'Xác nhận đặt hàng'} · ${vnd(t.total)}</button>`);
-    if (editing) { editTick(); ordTick = setInterval(editTick, 1000); }
+    if (editing) { editTick(); ordTick = setInterval(editTick, 1000);
+      body.insertAdjacentHTML('beforeend', '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>');
+      $('edAdd').onclick = () => { saveForm(); closeCart(); }; }
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
     fillAddr(d);
@@ -1175,13 +1177,13 @@ function renderOrders(){
   }, 1000);
 }
 function startEdit(id){
-  if (editing && editing.id === id) { view = 'cart'; renderCart(); $('cBody').scrollTop = 0; pushV('cart'); return; }   // đang sửa dở đơn này → mở tiếp
+  if (editing && editing.id === id) { view = 'checkout'; renderCart(); $('cBody').scrollTop = 0; pushV('checkout'); return; }   // đang sửa dở đơn này → mở tiếp
   if (editing) exitEdit();
   const o = loadOrders().find(x => x.id === id);
   if (!o || editLeft(o) <= 0) { toast('!', 'Đã quá 5 phút, không sửa được đơn'); renderCart(); return; }
   savedCart = cart; cart = JSON.parse(JSON.stringify(o.items || []));
   editing = {id: o.id, at: o.at, ts: o.ts, sua: o.sua, form: Object.assign({}, o.form)};
-  view = 'cart'; renderCart(); $('cBody').scrollTop = 0; pushV('cart'); edPill(); renderBadge();
+  view = 'checkout'; renderCart(); $('cBody').scrollTop = 0; pushV('checkout'); edPill(); renderBadge();
 }
 function exitEdit(){ if (!editing) return; cart = savedCart || []; savedCart = null; editing = null; clearInterval(ordTick); renderBadge(); edPill(); }
 function cancelEdit(){ exitEdit(); view = 'orders'; renderCart(); try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {} }
@@ -1194,7 +1196,7 @@ function edPill(){
 }
 setInterval(edPill, 1000);
 new MutationObserver(edPill).observe($('cart'), {attributes: true, attributeFilter: ['class']});
-$('edPill').onclick = () => openCart('cart');
+$('edPill').onclick = () => openCart('checkout');
 function editTick(){
   const bar = $('edBar'), btn = $('placeOrder') || $('toCheckout'); if (!bar || !editing) return clearInterval(ordTick);
   const left = editLeft(editing);
