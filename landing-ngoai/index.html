@@ -59,7 +59,9 @@ input,textarea{font:inherit}
 .slides::-webkit-scrollbar{display:none}
 .slides img{flex:0 0 100%;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 30%;scroll-snap-align:start;background:#eee}
 .slides{scroll-behavior:smooth;cursor:grab}
-.gnav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.85);color:#333;font-size:24px;line-height:34px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:2}
+.gnav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.6);border-radius:50%;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#2b2b2b;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:2;transition:background .15s,transform .15s}
+.gnav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gnav:active{background:rgba(255,255,255,.85);transform:translateY(-50%) scale(.92)}
 .gnav.prev{left:10px}.gnav.next{right:10px}
 .dots{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:6px;pointer-events:none}
 .dots i{width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.4);transition:width .2s}
@@ -522,7 +524,7 @@ function galleryHtml(p, imgs){
   // "khung": vị trí căn ảnh trong khung 3:4 theo thứ tự ảnh (ví dụ "50% 100%" = giữ phần chân, "50% 0%" = giữ phần đầu)
   const k = p.khung || [];
   return `<div class="slides" id="slides">${imgs.map((s,i) => `<img src="${IMG(s)}" alt="${esc(p.name)} ${i+1}"${k[i] ? ` style="object-position:${esc(k[i])}"` : ''} ${i?'loading="lazy"':''}>`).join('')}</div>
-      ${imgs.length > 1 ? `<button class="gnav prev" id="gPrev" aria-label="Ảnh trước">‹</button><button class="gnav next" id="gNext" aria-label="Ảnh sau">›</button><div class="dots" id="dots">${imgs.map((_,i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+      ${imgs.length > 1 ? `<button class="gnav prev" id="gPrev" aria-label="Ảnh trước"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="gnav next" id="gNext" aria-label="Ảnh sau"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="dots" id="dots">${imgs.map((_,i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
       <div class="counter" id="cnt">1/${imgs.length}</div>`;
 }
 function initGallery(n){
