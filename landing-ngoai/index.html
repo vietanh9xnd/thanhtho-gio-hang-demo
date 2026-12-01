@@ -581,7 +581,9 @@ function renderBadge(bump){
 /* ===== TRANG SẢN PHẨM (mỗi mã = 1 link riêng, ví dụ /TT037) ===== */
 let cur = 'TT037';
 function codeFromHash(){ const h = location.hash.slice(1).toUpperCase(); return PRODUCTS[h] ? h : 'TT037'; }
-function go(code){ cur = code; try { history.replaceState(null, '', '#' + code); } catch (e) {} renderPage(); }
+// Bấm sang sản phẩm khác = 1 bước lịch sử mới → nút ‹ › của trình duyệt (cả trong Facebook) quay lại / tiến tới được
+function go(code){ if (code === cur) { window.scrollTo(0, 0); return; } cur = code; try { history.pushState({p: code}, '', location.pathname + location.search + '#' + code); } catch (e) {} renderPage(); }
+function syncProduct(){ const c = codeFromHash(); if (c !== cur) { cur = c; renderPage(); } }
 function galleryHtml(p, imgs){
   // "khung": vị trí căn ảnh trong khung 3:4 theo thứ tự ảnh (ví dụ "50% 100%" = giữ phần chân, "50% 0%" = giữ phần đầu)
   const k = p.khung || [];
@@ -822,6 +824,7 @@ function closeCart(){
 }
 // Nút ‹ › của trình duyệt: hiện đúng màn ghi trong lịch sử (lùi và tiến đều được)
 window.addEventListener('popstate', e => {
+  syncProduct();
   const c = $('cart'), st = e.state || {}, s = st.tt, d = st.d || 0, on = c.classList.contains('on');
   if (view === 'done' && on) {                         // đặt xong: lùi 1 lần là ra trang sản phẩm
     if (d > 0) { hDepth = 0; history.go(-d); return; }
@@ -1175,7 +1178,7 @@ $('msgBtn').onclick = e => {
     e.preventDefault(); window.open(M_ME, '_blank', 'noopener');
   }
 };
-window.addEventListener('hashchange', () => { cur = codeFromHash(); renderPage(); });
+window.addEventListener('hashchange', syncProduct);
 cur = codeFromHash(); renderPage(); renderBadge();
 if (!WORKER_URL) { $('ribbon').innerHTML = '<b>BẢN DEMO</b> · Chưa nối Pancake – đơn không được gửi đi'; }
 </script>
