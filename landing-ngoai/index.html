@@ -305,8 +305,6 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .c-body{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:10px}
 html.locked,html.locked body{overflow:hidden}
 html.locked body{position:fixed;left:0;right:0;width:100%}
-.cart.kb .sum{display:none}
-html.locked #app,html.locked #ov,html.locked #sheet{visibility:hidden;transition:visibility 0s .26s}  /* trang sản phẩm ẩn hẳn khi mở giỏ → bàn phím trong suốt của iPhone không lộ ảnh bên dưới */
 .ship-bar{background:#fff;padding:10px 14px;margin-bottom:8px;font-size:13px}
 .prog{height:6px;background:#f0f0f0;border-radius:3px;margin-top:6px;overflow:hidden}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,var(--brand));border-radius:3px;transition:width .3s}
@@ -782,25 +780,17 @@ new MutationObserver(() => {
   if (on === root.classList.contains('locked')) return;
   if (on) { lockY = window.scrollY; document.body.style.top = -lockY + 'px'; root.classList.add('locked'); }
   else { root.classList.remove('locked'); document.body.style.top = ''; window.scrollTo({top: lockY, behavior: 'instant'}); }
-  fitCart();
 }).observe($('cart'), {attributes: true, attributeFilter: ['class']});
-// Bàn phím bật lên (iPhone): thu khung giỏ hàng vừa phần màn hình còn lại phía trên bàn phím → thanh "Quay lại" đứng yên,
-// chỉ phần form cuộn; ẩn tạm khối tổng tiền cho rộng chỗ
-const VV = window.visualViewport;
-function fitCart(){
-  const c = $('cart');
-  if (!VV || !c.classList.contains('on')) { c.style.top = c.style.height = c.style.bottom = ''; c.classList.remove('kb'); return; }
-  const kb = window.innerHeight - VV.height > 120;
-  c.classList.toggle('kb', kb);
-  if (kb) { c.style.top = VV.offsetTop + 'px'; c.style.height = VV.height + 'px'; c.style.bottom = 'auto'; }
-  else c.style.top = c.style.height = c.style.bottom = '';
-}
-if (VV) { VV.addEventListener('resize', fitCart); VV.addEventListener('scroll', fitCart); }
-$('cart').addEventListener('focusin', e => {
-  const el = e.target;
-  if (!el.matches('input,textarea,select') || el.id === 'wQ') return;
-  setTimeout(() => { if (document.activeElement === el) el.scrollIntoView({block: 'center', behavior: 'smooth'}); }, 350);
-});
+// Bấm vào ô gõ: iPhone hay tự cuộn/đẩy màn hình lên khi bàn phím hiện → tự đặt con trỏ với preventScroll để màn hình đứng yên,
+// khách muốn xem gì thì tự lướt
+$('cart').addEventListener('touchend', e => {
+  const el = e.target.closest('input:not([type=hidden]),textarea');
+  if (!el || el.disabled || document.activeElement === el) return;
+  e.preventDefault();
+  el.focus({preventScroll: true});
+  if (el.setSelectionRange && el.type !== 'tel') try { const n = el.value.length; el.setSelectionRange(n, n); } catch (_) {}
+  setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); }, 0);
+}, {passive: false});
 $('cBack').onclick = () => {
   if (view === 'checkout') { if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } view = 'cart'; renderCart(); }
   else { $('cart').classList.remove('on'); if (view === 'done') { view = 'cart'; } }
@@ -896,7 +886,7 @@ function fillAddr(d){
     const pick = name => { setW(name); wl.hidden = true; saveForm(); queueDraft(300); };
     wl.onpointerdown = e => e.preventDefault();          // giữ focus ô gõ khi bấm chọn
     wl.onclick = e => { const b = e.target.closest('button'); if (b) { pick(b.textContent); wq.blur(); } };
-    wq.onfocus = () => { show(); setTimeout(() => wq.scrollIntoView({block: 'start', behavior: 'smooth'}), 250); };
+    wq.onfocus = show;
     wq.oninput = () => { sw.value = ''; box.classList.add('unset'); show(); };
     wq.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = wl.querySelector('button'); if (b && !wl.hidden) { pick(b.textContent); wq.blur(); } } };
     wq.onblur = () => setTimeout(() => {
@@ -904,7 +894,7 @@ function fillAddr(d){
       if (!sw.value) { const q = vnKey(wq.value.trim()), m = q && wards.filter(w => w.k === q || w.s === q); if (m && m.length === 1) pick(m[0].n); }
     }, 150);
     sp.value = d.province || ''; fillW(d.ward);
-    sp.onchange = () => { fillW(''); saveForm(); if (!wq.disabled) wq.focus(); };
+    sp.onchange = () => { fillW(''); saveForm(); if (!wq.disabled) wq.focus({preventScroll: true}); };
   }).catch(() => { const fr = $('fR'); if (fr) fr.hidden = true; });   // không tải được danh sách → khách gõ tay cả địa chỉ
 }
 function readForm(){
