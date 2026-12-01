@@ -305,6 +305,7 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .c-body{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:10px}
 html.locked,html.locked body{overflow:hidden}
 html.locked body{position:fixed;left:0;right:0;width:100%}
+.cart.kb .sum{display:none}
 .ship-bar{background:#fff;padding:10px 14px;margin-bottom:8px;font-size:13px}
 .prog{height:6px;background:#f0f0f0;border-radius:3px;margin-top:6px;overflow:hidden}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,var(--brand));border-radius:3px;transition:width .3s}
@@ -780,7 +781,25 @@ new MutationObserver(() => {
   if (on === root.classList.contains('locked')) return;
   if (on) { lockY = window.scrollY; document.body.style.top = -lockY + 'px'; root.classList.add('locked'); }
   else { root.classList.remove('locked'); document.body.style.top = ''; window.scrollTo({top: lockY, behavior: 'instant'}); }
+  fitCart();
 }).observe($('cart'), {attributes: true, attributeFilter: ['class']});
+// Bàn phím bật lên (iPhone): thu khung giỏ hàng vừa phần màn hình còn lại phía trên bàn phím → thanh "Quay lại" đứng yên,
+// chỉ phần form cuộn; ẩn tạm khối tổng tiền cho rộng chỗ
+const VV = window.visualViewport;
+function fitCart(){
+  const c = $('cart');
+  if (!VV || !c.classList.contains('on')) { c.style.top = c.style.height = c.style.bottom = ''; c.classList.remove('kb'); return; }
+  const kb = window.innerHeight - VV.height > 120;
+  c.classList.toggle('kb', kb);
+  if (kb) { c.style.top = VV.offsetTop + 'px'; c.style.height = VV.height + 'px'; c.style.bottom = 'auto'; }
+  else c.style.top = c.style.height = c.style.bottom = '';
+}
+if (VV) { VV.addEventListener('resize', fitCart); VV.addEventListener('scroll', fitCart); }
+$('cart').addEventListener('focusin', e => {
+  const el = e.target;
+  if (!el.matches('input,textarea,select') || el.id === 'wQ') return;
+  setTimeout(() => { if (document.activeElement === el) el.scrollIntoView({block: 'center', behavior: 'smooth'}); }, 350);
+});
 $('cBack').onclick = () => {
   if (view === 'checkout') { if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } view = 'cart'; renderCart(); }
   else { $('cart').classList.remove('on'); if (view === 'done') { view = 'cart'; } }
