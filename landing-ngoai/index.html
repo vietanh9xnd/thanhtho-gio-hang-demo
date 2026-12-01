@@ -332,7 +332,17 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .fld input,.fld textarea{width:100%;border:1px solid #ddd;border-radius:4px;padding:10px 12px;outline:none;background:#fff;color:var(--ink)}
 .fld input:focus,.fld textarea:focus{border-color:var(--brand)}
 .fld.bad input{border-color:var(--brand)}
+.sel2w{position:relative}
 .sel2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cb input{padding-right:26px;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E") no-repeat right 8px center/14px}
+.cb input:disabled{background-color:#f7f7f7}
+.fld.bad .cb.unset input{border-color:var(--brand)}
+.cb-list{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:228px;overflow:auto;overscroll-behavior:contain;background:#fff;border:1px solid #ddd;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);z-index:5}
+.cb-list[hidden]{display:none}
+.cb-list button{display:block;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid #f2f2f2;font-size:13.5px}
+.cb-list button:last-child{border-bottom:0}
+.cb-list button.on,.cb-list button:active{background:var(--brand-soft);color:var(--brand)}
+.cb-list .none{padding:10px 12px;color:var(--muted);font-size:13px}
 .fld select{width:100%;min-width:0;border:1px solid #ddd;border-radius:4px;padding:10px 26px 10px 10px;outline:none;color:var(--ink);font:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/14px}
 .fld select:focus{border-color:var(--brand)}
 .fld select:invalid{color:#999}
@@ -814,7 +824,7 @@ function renderCart(){
         <h3>Địa chỉ nhận hàng</h3>
         <div class="fld" id="fN"><input name="full_name" placeholder="Họ và tên" value="${esc(d.full_name||'')}"><div class="msg">Vui lòng nhập họ tên</div></div>
         <div class="fld" id="fP"><input name="phone_number" type="tel" placeholder="Số điện thoại" value="${esc(d.phone_number||'')}"><div class="msg">Số điện thoại không hợp lệ</div></div>
-        <div class="fld" id="fR"><div class="sel2"><select name="province" id="sProv" required aria-label="Tỉnh / Thành phố"><option value="">Tỉnh / Thành phố</option></select><select name="ward" id="sWard" required disabled aria-label="Phường / Xã"><option value="">Phường / Xã</option></select></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
+        <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><select name="province" id="sProv" required aria-label="Tỉnh / Thành phố"><option value="">Tỉnh / Thành phố</option></select><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
         <div class="fld" id="fA"><input name="address" placeholder="Số nhà, tên đường / thôn, xóm" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập số nhà, tên đường / thôn, xóm</div></div>
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
@@ -834,17 +844,36 @@ function renderCart(){
 let DVHC = null;
 function loadDvhc(){ return DVHC || (DVHC = fetch('dvhc.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { DVHC = null; throw e; })); }
 function addrOk(){ const fr = $('fR'); return !fr || fr.hidden || !!($('sProv').value && $('sWard').value); }
+function vnKey(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase(); }
 function fillAddr(d){
   loadDvhc().then(list => {
-    const sp = $('sProv'), sw = $('sWard'); if (!sp) return;
+    const sp = $('sProv'), sw = $('sWard'), wq = $('wQ'), wl = $('wList'), box = $('wBox'); if (!sp) return;
     sp.innerHTML = '<option value="">Tỉnh / Thành phố</option>' + list.map(p => `<option>${esc(p.n)}</option>`).join('');
+    let wards = [];
+    const setW = name => { sw.value = name || ''; wq.value = name || ''; box.classList.toggle('unset', !name); };
     const fillW = keep => {
       const p = list.find(x => x.n === sp.value);
-      sw.innerHTML = '<option value="">Phường / Xã</option>' + (p ? p.w.map(w => `<option>${esc(w[1])}</option>`).join('') : '');
-      sw.disabled = !p; sw.value = keep || '';
+      wards = p ? p.w.map(w => ({n: w[1], k: vnKey(w[1]), s: vnKey(w[1].replace(/^(Phường|Xã|Đặc khu|Thị trấn)\s+/, ''))})) : [];
+      wq.disabled = !p; setW(wards.some(w => w.n === keep) ? keep : '');
     };
+    const show = () => {
+      const q = vnKey(wq.value.trim());
+      const hit = !q ? wards : wards.filter(w => w.k.includes(q)).sort((a, b) => (b.s.startsWith(q) - a.s.startsWith(q)) || 0);
+      wl.innerHTML = hit.length ? hit.slice(0, 60).map(w => `<button type="button"${w.n === sw.value ? ' class="on"' : ''}>${esc(w.n)}</button>`).join('') : '<div class="none">Không tìm thấy phường / xã</div>';
+      wl.hidden = false; wl.scrollTop = 0;
+    };
+    const pick = name => { setW(name); wl.hidden = true; saveForm(); queueDraft(300); };
+    wl.onpointerdown = e => e.preventDefault();          // giữ focus ô gõ khi bấm chọn
+    wl.onclick = e => { const b = e.target.closest('button'); if (b) { pick(b.textContent); wq.blur(); } };
+    wq.onfocus = () => { show(); setTimeout(() => wq.scrollIntoView({block: 'start', behavior: 'smooth'}), 250); };
+    wq.oninput = () => { sw.value = ''; box.classList.add('unset'); show(); };
+    wq.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = wl.querySelector('button'); if (b && !wl.hidden) { pick(b.textContent); wq.blur(); } } };
+    wq.onblur = () => setTimeout(() => {
+      wl.hidden = true;
+      if (!sw.value) { const q = vnKey(wq.value.trim()), m = q && wards.filter(w => w.k === q || w.s === q); if (m && m.length === 1) pick(m[0].n); }
+    }, 150);
     sp.value = d.province || ''; fillW(d.ward);
-    sp.onchange = () => { fillW(''); saveForm(); };
+    sp.onchange = () => { fillW(''); saveForm(); if (!wq.disabled) wq.focus(); };
   }).catch(() => { const fr = $('fR'); if (fr) fr.hidden = true; });   // không tải được danh sách → khách gõ tay cả địa chỉ
 }
 function readForm(){
