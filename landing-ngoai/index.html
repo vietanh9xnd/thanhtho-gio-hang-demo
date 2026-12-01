@@ -332,6 +332,13 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .fld input,.fld textarea{width:100%;border:1px solid #ddd;border-radius:4px;padding:10px 12px;outline:none;background:#fff;color:var(--ink)}
 .fld input:focus,.fld textarea:focus{border-color:var(--brand)}
 .fld.bad input{border-color:var(--brand)}
+.sel2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld select{width:100%;min-width:0;border:1px solid #ddd;border-radius:4px;padding:10px 26px 10px 10px;outline:none;color:var(--ink);font:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/14px}
+.fld select:focus{border-color:var(--brand)}
+.fld select:invalid{color:#999}
+.fld select option{color:var(--ink)}
+.fld select:disabled{background-color:#f7f7f7}
+.fld.bad select:invalid{border-color:var(--brand)}
 .fld .msg{color:var(--brand);font-size:12px;margin-top:3px;display:none}
 .fld.bad .msg{display:block}
 .form .fld:last-child{margin-bottom:0}
@@ -807,13 +814,15 @@ function renderCart(){
         <h3>Địa chỉ nhận hàng</h3>
         <div class="fld" id="fN"><input name="full_name" placeholder="Họ và tên" value="${esc(d.full_name||'')}"><div class="msg">Vui lòng nhập họ tên</div></div>
         <div class="fld" id="fP"><input name="phone_number" type="tel" placeholder="Số điện thoại" value="${esc(d.phone_number||'')}"><div class="msg">Số điện thoại không hợp lệ</div></div>
-        <div class="fld" id="fA"><input name="address" placeholder="Địa chỉ: số nhà / thôn / xóm, phường/xã, tỉnh" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập địa chỉ</div></div>
+        <div class="fld" id="fR"><div class="sel2"><select name="province" id="sProv" required aria-label="Tỉnh / Thành phố"><option value="">Tỉnh / Thành phố</option></select><select name="ward" id="sWard" required disabled aria-label="Phường / Xã"><option value="">Phường / Xã</option></select></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
+        <div class="fld" id="fA"><input name="address" placeholder="Số nhà, tên đường / thôn, xóm" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập số nhà, tên đường / thôn, xóm</div></div>
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><div class="ctl"><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div></div></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
+    fillAddr(d);
     $('placeOrder').onclick = placeOrder;
     const coEdit = fn => () => { saveForm(); fn(); save(); renderCart(); if (cart.length) queueDraft(300); };
     body.querySelectorAll('[data-crm]').forEach(b => b.onclick = coEdit(() => cart.splice(+b.dataset.crm, 1)));
@@ -821,9 +830,26 @@ function renderCart(){
     body.querySelectorAll('[data-cinc]').forEach(b => b.onclick = coEdit(() => { const i = cart[b.dataset.cinc]; i.qty = Math.min(10, i.qty + 1); }));
   }
 }
+/* Tỉnh / phường-xã theo danh sách của Pancake POS (34 tỉnh, sau sáp nhập 7/2025) – file dvhc.json cạnh trang */
+let DVHC = null;
+function loadDvhc(){ return DVHC || (DVHC = fetch('dvhc.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { DVHC = null; throw e; })); }
+function addrOk(){ const fr = $('fR'); return !fr || fr.hidden || !!($('sProv').value && $('sWard').value); }
+function fillAddr(d){
+  loadDvhc().then(list => {
+    const sp = $('sProv'), sw = $('sWard'); if (!sp) return;
+    sp.innerHTML = '<option value="">Tỉnh / Thành phố</option>' + list.map(p => `<option>${esc(p.n)}</option>`).join('');
+    const fillW = keep => {
+      const p = list.find(x => x.n === sp.value);
+      sw.innerHTML = '<option value="">Phường / Xã</option>' + (p ? p.w.map(w => `<option>${esc(w[1])}</option>`).join('') : '');
+      sw.disabled = !p; sw.value = keep || '';
+    };
+    sp.value = d.province || ''; fillW(d.ward);
+    sp.onchange = () => { fillW(''); saveForm(); };
+  }).catch(() => { const fr = $('fR'); if (fr) fr.hidden = true; });   // không tải được danh sách → khách gõ tay cả địa chỉ
+}
 function readForm(){
   const f = Object.fromEntries(new FormData($('coForm')));
-  return {full_name: (f.full_name||'').trim(), phone_number: (f.phone_number||'').replace(/[\s.\-]/g,''), address: (f.address||'').trim(), note: (f.note||'').trim()};
+  return {full_name: (f.full_name||'').trim(), phone_number: (f.phone_number||'').replace(/[\s.\-]/g,''), address: [(f.address||'').trim(), f.ward, f.province].filter(Boolean).join(', '), note: (f.note||'').trim()};
 }
 function payload(f){
   return Object.assign({}, f, {
@@ -873,9 +899,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ----- ĐƠN THẬT ----- */
 async function placeOrder(){
   const f = readForm();
-  const okN = f.full_name.length >= 2, okP = PHONE_RE.test(f.phone_number), okA = f.address.length >= 5;
-  $('fN').classList.toggle('bad', !okN); $('fP').classList.toggle('bad', !okP); $('fA').classList.toggle('bad', !okA);
-  if (!(okN && okP && okA) || ordering) return;
+  const street = (new FormData($('coForm')).get('address') || '').trim(), selOn = $('fR') && !$('fR').hidden;
+  const okN = f.full_name.length >= 2, okP = PHONE_RE.test(f.phone_number), okR = addrOk(), okA = street.length >= (selOn ? 2 : 5);
+  $('fN').classList.toggle('bad', !okN); $('fP').classList.toggle('bad', !okP); $('fR').classList.toggle('bad', !okR); $('fA').classList.toggle('bad', !okA);
+  if (!(okN && okP && okR && okA) || ordering) return;
   const t = totals(), body = payload(f), btn = $('placeOrder');
   let orderId = '';
   if (WORKER_URL) {
