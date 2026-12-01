@@ -338,9 +338,9 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .mini{font-size:13px}
 .mini .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .mini .r:last-child{border-bottom:0}
-.mini .r b{margin-left:auto;white-space:nowrap}
-.mini .rm2{flex:0 0 auto;margin-left:-4px;padding:6px 2px 6px 6px;color:#888;font-size:12.5px;text-decoration:underline;text-underline-offset:2px;background:none;border:0}
-.mini .rm2:hover,.mini .rm2:active{color:var(--brand)}
+.mini .pk{font-size:13px;padding:7px 0}
+.mini .pk:first-of-type{border-top:0}
+.mini .pk img{width:34px;height:44px;flex-basis:34px}
 .ok-box{text-align:center;padding:30px 18px}
 .ok-box .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;display:grid;place-items:center;margin:0 auto 12px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
@@ -803,7 +803,7 @@ function renderCart(){
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form"><h3>Phương thức thanh toán</h3><div class="cod">💵 Thanh toán khi nhận hàng (COD)</div></div>
-      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="r"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><b>${vnd(total)}</b><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div>`; }).join('')}</div>`;
+      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')} × ${i.qty}</small></div><b>${vnd(total)}</b><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
