@@ -302,7 +302,9 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .c-hdr .back svg{width:16px;height:16px;stroke:var(--brand)}
 .c-hdr .back:active{background:var(--brand-soft)}
 .c-hdr h2{font-size:16px;text-align:center;white-space:nowrap;grid-column:2}
-.c-body{flex:1;overflow:auto;padding-bottom:10px}
+.c-body{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:10px}
+html.locked,html.locked body{overflow:hidden}
+html.locked body{position:fixed;left:0;right:0;width:100%}
 .ship-bar{background:#fff;padding:10px 14px;margin-bottom:8px;font-size:13px}
 .prog{height:6px;background:#f0f0f0;border-radius:3px;margin-top:6px;overflow:hidden}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,var(--brand));border-radius:3px;transition:width .3s}
@@ -771,6 +773,14 @@ $('barBuy').onclick = () => openSheet(cur, 'buy');
 let view = 'cart';
 function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); }
 $('cartBtn').onclick = () => openCart('cart');
+// Giỏ hàng mở → khóa trang sản phẩm bên dưới (iPhone kéo quá đầu/cuối hay bật bàn phím không làm trang dưới cuộn theo, lộ ra)
+let lockY = 0;
+new MutationObserver(() => {
+  const on = $('cart').classList.contains('on'), root = document.documentElement;
+  if (on === root.classList.contains('locked')) return;
+  if (on) { lockY = window.scrollY; document.body.style.top = -lockY + 'px'; root.classList.add('locked'); }
+  else { root.classList.remove('locked'); document.body.style.top = ''; window.scrollTo({top: lockY, behavior: 'instant'}); }
+}).observe($('cart'), {attributes: true, attributeFilter: ['class']});
 $('cBack').onclick = () => {
   if (view === 'checkout') { if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } view = 'cart'; renderCart(); }
   else { $('cart').classList.remove('on'); if (view === 'done') { view = 'cart'; } }
