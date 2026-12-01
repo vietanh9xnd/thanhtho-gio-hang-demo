@@ -752,6 +752,15 @@ function renderShop(){
   $('shSort').value = shopSt.sort;
   renderShopGrid();
   $('shQ').oninput = e => { shopSt.q = e.target.value; $('shClr').hidden = !shopSt.q; renderShopGrid(); };
+  // Bấm ô tìm kiếm: iPhone hay tự cuộn trang lên khi bàn phím hiện → tự đặt con trỏ (preventScroll) và giữ trang đứng yên
+  $('shQ').addEventListener('touchend', e => {
+    const q = e.currentTarget; if (document.activeElement === q) return;
+    e.preventDefault(); const y = window.scrollY;
+    q.focus({preventScroll: true});
+    const hold = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+    [0, 60, 150, 300, 500, 800].forEach(t => setTimeout(hold, t));
+    if (window.visualViewport) { const vv = window.visualViewport, h = () => hold(); vv.addEventListener('resize', h); setTimeout(() => vv.removeEventListener('resize', h), 1200); }
+  }, {passive: false});
   $('shClr').onclick = e => { e.preventDefault(); shopSt.q = ''; $('shQ').value = ''; $('shClr').hidden = true; renderShopGrid(); };
   $('shSort').onchange = e => { shopSt.sort = e.target.value; renderShopGrid(); };
   $('shCats').querySelectorAll('button').forEach(b => b.onclick = () => {
