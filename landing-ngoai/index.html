@@ -695,7 +695,7 @@ const sizeLetter = s => String(s).split(' ')[0].toUpperCase();
 function loadKho(code){
   const p = PRODUCTS[code];
   if (!p.pos || !WORKER_URL) return Promise.resolve();
-  const sps = [...new Set(Object.values(p.pos).flat())].filter(sp => !KHO[sp]);
+  const sps = [...new Set(Object.values(p.pos).flat())].filter(sp => !(KHO[sp] && KHO[sp].length));   // rỗng (Worker chưa kịp đọc bảng giá mới) → hỏi lại
   if (!sps.length) return Promise.resolve();
   return fetch(WORKER_URL.replace(/\/$/, '') + '/kho?sp=' + encodeURIComponent(sps.join(',')))
     .then(r => r.json()).then(j => { if (j.ok) Object.assign(KHO, j.sp); }).catch(() => {});
@@ -716,6 +716,20 @@ function resolveParts(code, varId, size, color){
     const v = KHO[sp].find(x => String(x.attrs.SIZE || '').toUpperCase() === sizeLetter(size) && (!k || x.attrs[k] === color));
     return v && v.id; });
   return ids.every(Boolean) ? ids : [];
+}
+// Món trong giỏ chưa có / có mã mẫu mã cũ (thêm lúc kho chưa tải được, hoặc shop vừa đổi mã) → trước khi gửi đơn lấy lại theo size/màu
+function partsOk(i){
+  const sps = (PRODUCTS[i.code].pos || {})[i.varId];
+  if (!sps) return true;
+  const ps = i.parts || [];
+  return ps.length === sps.length && ps.every((id, k) => (KHO[sps[k]] || []).some(v => v.id === id));
+}
+async function fillParts(list){
+  const bad = list.filter(i => PRODUCTS[i.code] && !partsOk(i));
+  if (!bad.length) return;
+  await Promise.all([...new Set(bad.map(i => i.code))].map(loadKho));
+  bad.forEach(i => { if (partsOk(i)) return; i.parts = resolveParts(i.code, i.varId, i.size, i.color); i.skus = skusOf(i.parts); });
+  save();
 }
 
 /* ===== BẢNG CHỌN PHÂN LOẠI ===== */
@@ -1031,6 +1045,7 @@ async function placeOrder(){
   const okN = f.full_name.length >= 2, okP = PHONE_RE.test(f.phone_number), okR = addrOk(), okA = street.length >= (selOn ? 2 : 5);
   $('fN').classList.toggle('bad', !okN); $('fP').classList.toggle('bad', !okP); $('fR').classList.toggle('bad', !okR); $('fA').classList.toggle('bad', !okA);
   if (!(okN && okP && okR && okA) || ordering) return;
+  if (WORKER_URL && cart.some(i => PRODUCTS[i.code] && !partsOk(i))) { ordering = true; try { await fillParts(cart); } finally { ordering = false; } }
   const t = totals(), body = payload(f), btn = $('placeOrder');
   if (editing) return submitEdit(f, t, body, btn);
   let orderId = '', rec = null;

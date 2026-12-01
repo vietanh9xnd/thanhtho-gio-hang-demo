@@ -239,7 +239,9 @@ async function orderBody(env, d, abandoned, note) {
   let map = {};
   try { map = env.VARIATIONS ? JSON.parse(env.VARIATIONS) : {}; } catch (e) {}
   // Mẫu mã thật trong kho POS: landing gửi variation_id (parts) cho mỗi món, Worker kiểm tra lại với POS.
-  const ids = [...new Set(d.items.flatMap(i => i.parts))];
+  const mapped = i => map[i.code + '|' + i.varId + '|' + i.size] || map[i.code + '|' + i.varId];
+  // mẫu mã nối tay (VARIATIONS) cũng phải kiểm tra còn trong POS: mã sai/đã xoá thì POS lặng lẽ bỏ món đó khỏi đơn
+  const ids = [...new Set(d.items.flatMap(i => i.parts.concat(mapped(i) || [])))];
   const pv = {};
   if (ids.length) {
     try {
@@ -262,8 +264,9 @@ async function orderBody(env, d, abandoned, note) {
       if (diff > 0 && diff <= sum * i.qty * 0.25) discount += diff;
       continue;
     }
-    const vid = map[i.code + '|' + i.varId + '|' + i.size] || map[i.code + '|' + i.varId];
-    if (vid) items.push({ variation_id: vid, quantity: i.qty, _price: i.price }); else allOk = false;
+    const vid = mapped(i);
+    if (vid && pv[vid] && !pv[vid].is_hidden && !pv[vid].is_locked) items.push({ variation_id: vid, product_id: pv[vid].product_id, quantity: i.qty, _price: i.price });
+    else allOk = false;
   }
   const body = {
     shop_id: Number(env.SHOP_ID),
@@ -343,7 +346,20 @@ async function tryDiscount(env, id, want, items, only) {
 async function createOrder(env, body) {
   const disc = body._disc;
   if (disc) body.items = spread(disc.items, disc.want);
-  return pos(env, 'POST', '/orders', body);
+  const o = await pos(env, 'POST', '/orders', body);
+  // POS có thể lặng lẽ bỏ món (mẫu mã sai/đã xoá) → so lại; thiếu thì ghi cảnh báo lên đầu ghi chú cho nhân viên
+  if (body.items && o && o.id) try {
+    const got = Array.isArray(o.items) ? o : await pos(env, 'GET', `/orders/${o.id}`);
+    if (!sameItems(body.items, got.items))
+      await pos(env, 'PUT', `/orders/${o.id}`, { note: '⚠ SẢN PHẨM TRONG ĐƠN KHÔNG KHỚP VỚI KHÁCH ĐẶT (POS bỏ bớt món) – nhân viên sửa lại theo danh sách dưới\n' + (body.note || '') });
+  } catch (e) {}
+  return o;
+}
+// so sản phẩm 2 danh sách theo mẫu mã + số lượng
+function sameItems(x, y) {
+  const count = list => (list || []).reduce((m, it) => (m[it.variation_id] = (m[it.variation_id] || 0) + (Number(it.quantity) || 0), m), {});
+  const a = count(x), b = count(y);
+  return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
 }
 // chia giảm giá vào từng sản phẩm (discount_each_product = giảm mỗi cái); dòng số lượng nhỏ trước cho số tròn
 function spread(items, want) {
@@ -513,9 +529,7 @@ async function editOrder(env, d, raw) {
   // đọc lại: sản phẩm phải khớp (tài liệu POS không nói PUT items thay hết hay cộng thêm)
   await sleep(1000);
   const now = await pos(env, 'GET', `/orders/${id}`);
-  const count = list => (list || []).reduce((m, it) => (m[it.variation_id] = (m[it.variation_id] || 0) + (Number(it.quantity) || 0), m), {});
-  const a = count(body.items), b = count(now.items);
-  const itemsOk = Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
+  const itemsOk = sameItems(body.items, now.items);
   if (!itemsOk) {
     await pos(env, 'PUT', `/orders/${id}`, { note: '⚠ KHÁCH SỬA ĐƠN NHƯNG SẢN PHẨM TRONG ĐƠN CHƯA KHỚP – nhân viên sửa lại theo danh sách dưới\n' + note() }).catch(() => {});
   }
