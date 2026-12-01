@@ -531,13 +531,14 @@ async function editOrder(env, d, raw) {
   const a = count(body.items), b = count(now.items);
   const itemsOk = Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
 
-  // Bước 2: đặt ô "Giảm giá" bằng 1 lệnh riêng (giống lúc tạo đơn), đọc lại vài lần cho chắc
+  // Bước 2: đặt ô "Giảm giá" bằng 1 lệnh riêng, đọc lại vài lần cho chắc.
+  // POS chỉ nhận total_discount khi gửi KÈM items (thử /thu-giam: chỉ total_discount → bỏ qua; kèm items → nhận)
   let discOk = true;
   const readDisc = async () => Number((await pos(env, 'GET', `/orders/${id}`)).total_discount) || 0;
   if (itemsOk && (Number(now.total_discount) || 0) !== want) {
     discOk = false;
     for (let k = 0; k < 2 && !discOk; k++) {
-      await pos(env, 'PUT', `/orders/${id}`, { total_discount: want }).catch(() => {});
+      await pos(env, 'PUT', `/orders/${id}`, { total_discount: want, items: plain }).catch(() => {});
       for (let t = 0; t < 3 && !discOk; t++) { await sleep(700 + 500 * t); discOk = (await readDisc()) === want; }
     }
     if (!discOk && want) {                                            // đường lui: giảm vào từng món, tiền cần thu vẫn đúng
