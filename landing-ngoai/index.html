@@ -376,7 +376,13 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .ord-card h4 small{color:var(--muted);font-weight:400;font-size:12px}
 .ord-card .ln{font-size:13px;padding:3px 0;display:flex;justify-content:space-between;gap:10px}
 .ord-card .ln span:last-child{white-space:nowrap}
-.ord-card .meta{color:var(--muted);font-size:12.5px;margin-top:6px;line-height:1.5}
+.ord-card .meta{color:#444;font-size:13px;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);line-height:1.6}
+.ord-card .meta{display:block}
+.ord-card .meta > div{display:block}
+.ord-card .meta span{color:var(--muted)}
+.ord-card .pay{border-top:1px dashed var(--line);margin-top:6px;padding-top:4px}
+.ord-card .pay .ln{color:#444;padding:2px 0}
+.ord-card .pay + .tot{border-top:0;margin-top:0;padding-top:2px}
 .ord-card .tot{display:flex;justify-content:space-between;border-top:1px dashed var(--line);margin-top:6px;padding-top:6px;font-size:13.5px}
 .ord-card .tot b{color:var(--brand)}
 .ord-card .btn{margin-top:10px}
@@ -1019,7 +1025,7 @@ async function placeOrder(){
     try {
       const r = await post('/dat-hang', body); orderId = r.order_id;
       rec = {id: orderId, at: Date.now(), ts: r.ts, sua: r.sua, items: JSON.parse(JSON.stringify(cart)),
-        form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: t.total, count: t.count};
+        form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship};
       saveOrders([rec].concat(loadOrders()));
     }
     catch (e) {
@@ -1059,6 +1065,17 @@ function ordLine(i){
   try { const {p, v, total} = lineInfo(i); return `<div class="ln"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><span>${vnd(total)}</span></div>`; }
   catch (e) { return `<div class="ln"><span>${esc(i.code)} · Size ${esc(i.size)} × ${i.qty}</span><span></span></div>`; }
 }
+// chi tiết thanh toán của 1 đơn đã đặt, giống khối tổng tiền lúc đặt hàng
+// (đơn lưu trước khi có sub/off/ship thì tính lại từ danh sách món)
+function ordPay(o){
+  let p = o.sub != null ? {sub: o.sub, off: o.off || 0, ship: o.ship || 0, count: o.count} : null;
+  if (!p) try { const t = totals(o.items || []); p = {sub: t.sub, off: t.combo.off, ship: t.ship, count: t.count}; } catch (e) {}
+  const total = `<div class="tot"><span>Tổng thanh toán (COD)</span><b>${vnd(o.total || 0)}</b></div>`;
+  if (!p) return total;
+  return `<div class="pay"><div class="ln"><span>Tạm tính (${p.count || 0} sản phẩm)</span><span>${vnd(p.sub)}</span></div>
+      ${p.off ? `<div class="ln"><span>Giảm giá</span><span class="free">-${vnd(p.off)}</span></div>` : ''}
+      <div class="ln"><span>Phí vận chuyển</span><span>${p.ship ? vnd(p.ship) : '<span class="free">Miễn phí</span>'}</span></div></div>${total}`;
+}
 function renderOrders(){
   const list = loadOrders(), body = $('cBody'), sum = $('cSum');
   $('cTitle').textContent = 'Đơn đã đặt';
@@ -1067,8 +1084,8 @@ function renderOrders(){
   body.innerHTML = list.map(o => `<div class="ord-card">
       <h4><span>Đơn #${esc(o.id)}${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
       ${(o.items || []).map(ordLine).join('')}
-      <div class="tot"><span>Tổng thanh toán (COD)</span><b>${vnd(o.total || 0)}</b></div>
-      <div class="meta">${esc((o.form && o.form.full_name) || '')} · ${esc((o.form && o.form.phone_number) || '')}<br>${esc(o.address || '')}</div>
+      ${ordPay(o)}
+      <div class="meta"><div><span>Tên:</span> ${esc((o.form && o.form.full_name) || '')}</div><div><span>SĐT:</span> ${esc((o.form && o.form.phone_number) || '')}</div><div><span>Địa chỉ:</span> ${esc(o.address || '')}</div></div>
       ${editLeft(o) > 0 ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
     </div>`).join('') + '<p style="color:var(--muted);font-size:12px;text-align:center;padding:6px 16px 14px">Đơn được lưu trên máy này. Cần hỗ trợ đơn cũ, bạn nhắn tin cho shop nhé.</p>';
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
@@ -1108,7 +1125,7 @@ async function submitEdit(f, t, body, btn){
   }
   ordering = false;
   const id = editing.id, form = Object.fromEntries(new FormData($('coForm')));
-  saveOrders(loadOrders().map(o => o.id === id ? Object.assign(o, {items: JSON.parse(JSON.stringify(cart)), form, address: f.address, total: t.total, count: t.count, edited: Date.now()}) : o));
+  saveOrders(loadOrders().map(o => o.id === id ? Object.assign(o, {items: JSON.parse(JSON.stringify(cart)), form, address: f.address, total: t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship, edited: Date.now()}) : o));
   exitEdit();
   view = 'orders'; renderCart();
   if (hDepth >= 2) { hDepth--; history.back(); }
