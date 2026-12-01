@@ -860,7 +860,7 @@ function fillAddr(d){
     const show = () => {
       const q = vnKey(wq.value.trim());
       const hit = !q ? wards : wards.filter(w => w.k.includes(q)).sort((a, b) => (b.s.startsWith(q) - a.s.startsWith(q)) || 0);
-      wl.innerHTML = hit.length ? hit.slice(0, 60).map(w => `<button type="button"${w.n === sw.value ? ' class="on"' : ''}>${esc(w.n)}</button>`).join('') : '<div class="none">Không tìm thấy phường / xã</div>';
+      wl.innerHTML = hit.length ? hit.map(w => `<button type="button"${w.n === sw.value ? ' class="on"' : ''}>${esc(w.n)}</button>`).join('') : '<div class="none">Không tìm thấy phường / xã</div>';
       wl.hidden = false; wl.scrollTop = 0;
     };
     const pick = name => { setW(name); wl.hidden = true; saveForm(); queueDraft(300); };
