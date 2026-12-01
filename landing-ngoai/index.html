@@ -380,6 +380,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .ord-card .meta{display:block}
 .ord-card .meta > div{display:block}
 .ord-card .meta span{color:var(--muted)}
+.ord-card .meta b{color:var(--ink);font-weight:600}
 .ord-card .pay{border-top:1px dashed var(--line);margin-top:6px;padding-top:4px}
 .ord-card .pay .ln{color:#444;padding:2px 0}
 .ord-card .pay + .tot{border-top:0;margin-top:0;padding-top:2px}
@@ -1085,7 +1086,7 @@ function renderOrders(){
       <h4><span>Đơn #${esc(o.id)}${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
       ${(o.items || []).map(ordLine).join('')}
       ${ordPay(o)}
-      <div class="meta"><div><span>Tên:</span> ${esc((o.form && o.form.full_name) || '')}</div><div><span>SĐT:</span> ${esc((o.form && o.form.phone_number) || '')}</div><div><span>Địa chỉ:</span> ${esc(o.address || '')}</div></div>
+      <div class="meta"><div><span>Tên:</span> <b>${esc((o.form && o.form.full_name) || '')}</b></div><div><span>SĐT:</span> <b>${esc((o.form && o.form.phone_number) || '')}</b></div><div><span>Địa chỉ:</span> <b>${esc(o.address || '')}</b></div></div>
       ${editLeft(o) > 0 ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
     </div>`).join('') + '<p style="color:var(--muted);font-size:12px;text-align:center;padding:6px 16px 14px">Đơn được lưu trên máy này. Cần hỗ trợ đơn cũ, bạn nhắn tin cho shop nhé.</p>';
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
