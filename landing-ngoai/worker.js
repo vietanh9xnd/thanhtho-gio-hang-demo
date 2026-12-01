@@ -146,9 +146,14 @@ function totalsOf(d, cat) {
   d.combo = 0; d.comboN = 0;
   if (cat) for (const code of new Set(d.items.map(i => i.code))) {
     const vs = cat[code] && cat[code].vars || [], f = id => vs.find(v => v.id === id);
-    const ao = f('ao'), vay = f('vay'), set = f('set');
-    if (!ao || !vay || !set || !(set.p < ao.p + vay.p)) continue;
+    const ao = f('ao'), vay = f('vay'), set = f('set'), m2 = parseInt(cat[code] && cat[code].mua2, 10);
     const q = id => d.items.filter(i => i.code === code && i.varId === id).reduce((s, i) => s + i.qty, 0);
+    // "mua2" trong bảng giá: giá mỗi 2 set (khác size/màu vẫn tính) + miễn ship (giống landing)
+    if (m2 && set && !ao && m2 < 2 * set.p) {
+      const n = Math.floor(q('set') / 2);
+      d.combo += n * (2 * set.p - m2); d.comboN += n; continue;
+    }
+    if (!ao || !vay || !set || !(set.p < ao.p + vay.p)) continue;
     const n = Math.min(q('ao'), q('vay'));
     d.combo += n * (ao.p + vay.p - set.p); d.comboN += n;
   }
