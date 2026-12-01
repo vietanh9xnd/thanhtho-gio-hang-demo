@@ -771,7 +771,24 @@ $('barBuy').onclick = () => openSheet(cur, 'buy');
 
 /* ===== GIỎ HÀNG / ĐẶT HÀNG ===== */
 let view = 'cart';
-function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); }
+// Mỗi màn giỏ hàng / đặt hàng là 1 bước lịch sử → nút ‹ của trình duyệt (Facebook, Safari) và vuốt mép trái quay lại được
+let hDepth = 0;
+function pushV(v){ try { history.pushState({tt: v}, ''); hDepth++; } catch (e) {} }
+function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
+function leaveCheckout(){ if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
+function closeCart(){
+  if (hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); }       // popstate bên dưới sẽ đóng
+  else { $('cart').classList.remove('on'); if (view === 'done') view = 'cart'; }
+}
+window.addEventListener('popstate', e => {
+  const c = $('cart'); if (!c.classList.contains('on')) return;
+  hDepth = Math.max(0, hDepth - 1);
+  const s = e.state && e.state.tt;
+  if (view === 'checkout') leaveCheckout();
+  if (view === 'done' && hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); return; }   // đặt xong: lùi 1 lần là ra trang sản phẩm
+  if (s && view !== 'done') { view = s; renderCart(); }
+  else { hDepth = 0; c.classList.remove('on'); if (view === 'done') view = 'cart'; }
+});
 $('cartBtn').onclick = () => openCart('cart');
 // Giỏ hàng mở → khóa trang sản phẩm bên dưới (iPhone kéo quá đầu/cuối hay bật bàn phím không làm trang dưới cuộn theo, lộ ra)
 let lockY = 0;
@@ -792,7 +809,8 @@ $('cart').addEventListener('touchend', e => {
   setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); }, 0);
 }, {passive: false});
 $('cBack').onclick = () => {
-  if (view === 'checkout') { if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } view = 'cart'; renderCart(); }
+  if (hDepth > 0) { if (view === 'done') closeCart(); else history.back(); return; }
+  if (view === 'checkout') { leaveCheckout(); view = 'cart'; renderCart(); }
   else { $('cart').classList.remove('on'); if (view === 'done') { view = 'cart'; } }
 };
 function shipBar(t){
@@ -813,7 +831,7 @@ function renderCart(){
     $('cTitle').textContent = 'Giỏ hàng';
     body.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><p>Giỏ hàng đang trống</p><button class="btn ghost" style="margin-top:14px;width:auto;padding:10px 22px" id="goShop">Tiếp tục mua sắm</button></div>`;
     sum.innerHTML = ''; sum.style.display = 'none';
-    $('goShop').onclick = () => $('cart').classList.remove('on');
+    $('goShop').onclick = closeCart;
     return;
   }
   sum.style.display = '';
@@ -836,7 +854,7 @@ function renderCart(){
     body.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { cart[b.dataset.dec].qty--; save(); renderCart(); });
     body.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => { cart[b.dataset.inc].qty++; save(); renderCart(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.rm, 1); save(); renderCart(); });
-    $('toCheckout').onclick = () => { view = 'checkout'; renderCart(); };
+    $('toCheckout').onclick = () => { view = 'checkout'; renderCart(); pushV('checkout'); };
   } else {
     $('cTitle').textContent = 'Thông tin đặt hàng';
     const d = loadForm();
@@ -979,7 +997,7 @@ async function placeOrder(){
   $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}<button class="btn" style="margin-top:14px" id="again">Tiếp tục mua sắm</button></div>`;
   $('cSum').style.display = 'none';
   cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, null); lastDraft = ''; ordering = false;
-  $('again').onclick = () => { $('cart').classList.remove('on'); view = 'cart'; };
+  $('again').onclick = closeCart;
 }
 
 /* ===== TOAST ===== */
