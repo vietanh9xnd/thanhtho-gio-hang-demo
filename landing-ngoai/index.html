@@ -404,6 +404,10 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .ord-card .tag{font-size:11.5px;color:var(--ok);font-weight:600}
 .edit-bar{background:#fff7e6;color:#8a5a00;padding:10px 14px;font-size:13px;border-bottom:1px solid #f3e3c0}
 .edit-bar.over{background:#fff1f0;color:#b00020;border-color:#ffccc7}
+.ed-add{margin:12px 14px 4px;width:calc(100% - 28px)}
+.ed-cancel{display:block;margin:8px auto 0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:4px 8px}
+.ed-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:31;background:#8a5a00;color:#fff;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);white-space:nowrap}
+.ed-pill[hidden]{display:none}
 .ok-box .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;display:grid;place-items:center;margin:0 auto 12px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
 
@@ -475,6 +479,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
   <div class="sum" id="cSum"></div>
 </section>
 
+<button class="ed-pill" id="edPill" hidden></button>
 <div class="toast" id="toast"><div class="t1" id="tIco">✓</div><div class="t2" id="tTxt"></div></div>
 
 <!-- ===== DỮ LIỆU SẢN PHẨM: tên, phân loại (id, n = tên, p = giá, free = miễn ship), "pos" = nối kho Pancake POS.
@@ -544,7 +549,7 @@ const KEY = 'thanhtho_cart_v1';
 let cart = [];
 let editing = null, savedCart = null;     // đang sửa 1 đơn đã đặt: giỏ tạm = món của đơn đó, giỏ thật cất ở savedCart
 try { cart = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { cart = []; }
-function save(){ if (editing) return; try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} renderBadge(); }
+function save(){ if (editing) { renderBadge(); return; } try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} renderBadge(); }
 function addToCart(code, varId, size, qty, color, parts){
   const key = code + '|' + varId + '|' + size + '|' + (color || '');
   const ex = cart.find(i => i.key === key);
@@ -591,7 +596,7 @@ function totals(list = cart){
   return {sub, combo, ship, total: after + ship, free, count: list.reduce((s, i) => s + i.qty, 0)};
 }
 function renderBadge(bump){
-  const n = totals(editing ? savedCart : cart).count, b = $('badge');
+  const n = totals(cart).count, b = $('badge');   // đang sửa đơn: số món của đơn đang sửa
   b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
   if (bump){ b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 }
@@ -855,7 +860,8 @@ function pushV(v){ try { history.pushState({tt: v, d: hDepth + 1}, '', stepUrl(v
 // tải lại trang khi đang ở bước giỏ hàng → bỏ ?buoc khỏi địa chỉ
 if (new URLSearchParams(location.search).has('buoc')) try { history.replaceState(null, '', stepUrl('')); } catch (e) {}
 function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
-function leaveCheckout(){ if (editing) { exitEdit(); return; } if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
+function leaveCheckout(){ if (editing) return;   // đang sửa đơn: giữ giỏ của đơn, quay lại sửa tiếp
+  if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
 // Đóng giỏ: đổi màn ngay, rồi lùi lịch sử cho khớp (không chờ trình duyệt báo lại – Facebook báo chậm)
 function closeCart(){
   if (view === 'checkout') leaveCheckout();
@@ -898,8 +904,8 @@ $('cart').addEventListener('touchend', e => {
 }, {passive: false});
 // Nút "Quay lại" trên trang: đổi màn ngay 1 lần bấm, lịch sử lùi theo sau
 $('cBack').onclick = () => {
-  if (view === 'checkout' && editing) {                         // đang sửa đơn → về danh sách đơn
-    leaveCheckout(); view = 'orders'; renderCart();
+  if (view === 'checkout' && editing) {                         // đang sửa đơn → về giỏ của đơn
+    view = 'cart'; renderCart();
     if (hDepth >= 2) { hDepth--; history.back(); }
     return;
   }
@@ -924,6 +930,14 @@ function renderCart(){
   if (view === 'done') return;
   clearInterval(ordTick);
   if (view === 'orders') return renderOrders();
+  if (!cart.length && editing){
+    $('cTitle').textContent = 'Sửa đơn #' + editing.id;
+    body.innerHTML = `<div class="edit-bar" id="edBar"></div><div class="empty"><p>Đơn cần ít nhất 1 sản phẩm</p></div><button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm</button><button class="ed-cancel" id="edCancel">Huỷ sửa đơn</button>`;
+    sum.innerHTML = ''; sum.style.display = 'none';
+    $('edAdd').onclick = closeCart; $('edCancel').onclick = cancelEdit;
+    editTick(); ordTick = setInterval(editTick, 1000);
+    return;
+  }
   if (!cart.length){
     $('cTitle').textContent = 'Giỏ hàng';
     body.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><p>Giỏ hàng đang trống</p><button class="btn ghost" style="margin-top:14px;width:auto;padding:10px 22px" id="goShop">Tiếp tục mua sắm</button></div>`;
@@ -933,8 +947,8 @@ function renderCart(){
   }
   sum.style.display = '';
   if (view === 'cart'){
-    $('cTitle').textContent = `Giỏ hàng (${t.count})`;
-    body.innerHTML = shipBar(t) + cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `
+    $('cTitle').textContent = editing ? 'Sửa đơn #' + editing.id : `Giỏ hàng (${t.count})`;
+    body.innerHTML = (editing ? '<div class="edit-bar" id="edBar"></div>' : '') + shipBar(t) + cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `
       <div class="item">
         <img src="${IMG(colorImgs(p, i.color)[0])}" alt="">
         <div class="info">
@@ -946,8 +960,10 @@ function renderCart(){
           </div>
         </div>
         <button class="rm" data-rm="${idx}">Xoá</button>
-      </div>`; }).join('');
-    sum.innerHTML = sumHtml(t, `<button class="btn" id="toCheckout">Đặt hàng</button>`);
+      </div>`; }).join('') + (editing ? '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>' : '');
+    sum.innerHTML = sumHtml(t, editing ? `<button class="btn" id="toCheckout">Tiếp tục cập nhật đơn</button><button class="ed-cancel" id="edCancel">Huỷ sửa đơn</button>`
+                                       : `<button class="btn" id="toCheckout">Đặt hàng</button>`);
+    if (editing) { $('edAdd').onclick = closeCart; $('edCancel').onclick = cancelEdit; editTick(); ordTick = setInterval(editTick, 1000); }
     body.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { cart[b.dataset.dec].qty--; save(); renderCart(); });
     body.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => { cart[b.dataset.inc].qty++; save(); renderCart(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.rm, 1); save(); renderCart(); });
@@ -1159,15 +1175,28 @@ function renderOrders(){
   }, 1000);
 }
 function startEdit(id){
+  if (editing && editing.id === id) { view = 'cart'; renderCart(); $('cBody').scrollTop = 0; pushV('cart'); return; }   // đang sửa dở đơn này → mở tiếp
+  if (editing) exitEdit();
   const o = loadOrders().find(x => x.id === id);
   if (!o || editLeft(o) <= 0) { toast('!', 'Đã quá 5 phút, không sửa được đơn'); renderCart(); return; }
   savedCart = cart; cart = JSON.parse(JSON.stringify(o.items || []));
   editing = {id: o.id, at: o.at, ts: o.ts, sua: o.sua, form: Object.assign({}, o.form)};
-  view = 'checkout'; renderCart(); $('cBody').scrollTop = 0; pushV('checkout');
+  view = 'cart'; renderCart(); $('cBody').scrollTop = 0; pushV('cart'); edPill(); renderBadge();
 }
-function exitEdit(){ if (!editing) return; cart = savedCart || []; savedCart = null; editing = null; clearInterval(ordTick); renderBadge(); }
+function exitEdit(){ if (!editing) return; cart = savedCart || []; savedCart = null; editing = null; clearInterval(ordTick); renderBadge(); edPill(); }
+function cancelEdit(){ exitEdit(); view = 'orders'; renderCart(); try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {} }
+// Đang sửa đơn mà ra trang sản phẩm (để thêm món) → nút nổi nhắc quay lại giỏ của đơn; hết 5 phút thì tự thôi sửa
+function edPill(){
+  const b = $('edPill'), on = !!editing && !$('cart').classList.contains('on');
+  b.hidden = !on; if (!editing) return;
+  if (editLeft(editing) <= 0 && on) { exitEdit(); toast('!', 'Đã hết 5 phút sửa đơn'); return; }
+  b.textContent = `Đang sửa đơn #${editing.id} · còn ${mmss(editLeft(editing))} · Xem giỏ ›`;
+}
+setInterval(edPill, 1000);
+new MutationObserver(edPill).observe($('cart'), {attributes: true, attributeFilter: ['class']});
+$('edPill').onclick = () => openCart('cart');
 function editTick(){
-  const bar = $('edBar'), btn = $('placeOrder'); if (!bar || !editing) return clearInterval(ordTick);
+  const bar = $('edBar'), btn = $('placeOrder') || $('toCheckout'); if (!bar || !editing) return clearInterval(ordTick);
   const left = editLeft(editing);
   if (left > 0) { bar.innerHTML = `Bạn có thể sửa thông tin và sản phẩm của đơn trong <b>${mmss(left)}</b>`; return; }
   clearInterval(ordTick);
@@ -1191,7 +1220,7 @@ async function submitEdit(f, t, body, btn){
   saveOrders(loadOrders().map(o => o.id === id ? Object.assign(o, {items: JSON.parse(JSON.stringify(cart)), form, address: f.address, total: t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship, edited: Date.now()}) : o));
   exitEdit();
   view = 'orders'; renderCart();
-  if (hDepth >= 2) { hDepth--; history.back(); }
+  try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {}
   toast('✓', 'Đã cập nhật đơn #' + id);
 }
 $('ordBtn').onclick = () => openCart('orders');
