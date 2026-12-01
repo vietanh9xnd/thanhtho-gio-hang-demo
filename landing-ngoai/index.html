@@ -23,6 +23,8 @@ input,textarea{font:inherit}
 .ribbon.off{background:#b00020}
 .btn:disabled{opacity:.6}
 .err-box{background:#fff1f0;color:#b00020;border:1px solid #ffccc7;padding:10px 12px;border-radius:4px;margin:10px 0 0;font-size:13px}
+.msg-shop{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;height:42px;border-radius:10px;background:linear-gradient(135deg,#0099ff,#a033ff 60%,#ff5280);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+.msg-shop svg{width:20px;height:20px;fill:#fff}
 
 /* header */
 .hdr{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:66px;padding:0 12px;background:linear-gradient(180deg,rgba(255,253,251,.97),rgba(250,243,237,.97));backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);transition:box-shadow .25s}
@@ -1106,7 +1108,7 @@ async function placeOrder(){
     }
     catch (e) {
       ordering = false; btn.disabled = false; btn.textContent = `Xác nhận đặt hàng · ${vnd(t.total)}`;
-      $('cBody').insertAdjacentHTML('beforeend', `<div class="err-box" id="ordErr">Chưa gửi được đơn: ${esc(e.message)}. Bạn bấm lại giúp shop, hoặc nhắn tin cho shop nhé.</div>`);
+      $('cBody').insertAdjacentHTML('beforeend', `<div class="err-box" id="ordErr">Chưa gửi được đơn: ${esc(e.message)}. Bạn bấm lại giúp shop, hoặc nhắn tin cho shop nhé.${MSG_BTN}</div>`);
       return;
     }
   }
@@ -1202,7 +1204,7 @@ function editTick(){
   const left = editLeft(editing);
   if (left > 0) { bar.innerHTML = `Bạn có thể sửa thông tin và sản phẩm của đơn trong <b>${mmss(left)}</b>`; return; }
   clearInterval(ordTick);
-  bar.classList.add('over'); bar.textContent = 'Đã hết 5 phút sửa đơn. Cần sửa thêm, bạn nhắn tin cho shop nhé.';
+  bar.classList.add('over'); bar.innerHTML = 'Đã hết 5 phút sửa đơn. Cần sửa thêm, bạn nhắn tin cho shop nhé.' + MSG_BTN;
   if (btn && !ordering) { btn.disabled = true; btn.textContent = 'Hết thời gian sửa đơn'; }
 }
 async function submitEdit(f, t, body, btn){
@@ -1213,7 +1215,7 @@ async function submitEdit(f, t, body, btn){
     await post('/sua-don', Object.assign(body, {order_id: editing.id, ts: editing.ts, sua: editing.sua}));
   } catch (e) {
     ordering = false; btn.disabled = false; btn.textContent = `Cập nhật đơn · ${vnd(t.total)}`;
-    $('cBody').insertAdjacentHTML('beforeend', `<div class="err-box" id="ordErr">Chưa cập nhật được đơn: ${esc(e.message)}</div>`);
+    $('cBody').insertAdjacentHTML('beforeend', `<div class="err-box" id="ordErr">Chưa cập nhật được đơn: ${esc(e.message)}${MSG_BTN}</div>`);
     $('ordErr').scrollIntoView({block: 'nearest'});
     return;
   }
@@ -1241,7 +1243,10 @@ $('logoLink').onclick = e => { e.preventDefault(); window.scrollTo({top: 0, beha
    - Trong app Facebook/Instagram: để m.me, Facebook tự chuyển sang Messenger
    - Máy tính: m.me mở tab mới */
 const FB_PAGE_ID = '801559076711302', M_ME = 'https://m.me/thanhtho.clothings';
-$('msgBtn').onclick = e => {
+const MSG_BTN = '<a class="msg-shop" href="https://m.me/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.08.36-.09.53-.04.91.25 1.88.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6 7.46l-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.18-.69-.63l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75a.6.6 0 0 0 .72 0l3.16-2.4c.42-.32.97.18.69.63z"/></svg>Nhắn tin cho shop</a>';
+// mọi nút nhắn tin (thanh dưới, nút "Nhắn tin cho shop" trong thông báo lỗi) mở Messenger cùng một cách
+document.addEventListener('click', e => { const a = e.target.closest('#msgBtn, .msg-shop'); if (a) openMsg(e); });
+function openMsg(e){
   const ua = navigator.userAgent, inFb = /FBAN|FBAV|FB_IAB|Instagram/i.test(ua);
   if (/Android/i.test(ua) && !inFb) {
     e.preventDefault();
