@@ -775,23 +775,30 @@ let view = 'cart';
 let hDepth = 0;
 // Trình duyệt trong Facebook chỉ bật nút ‹ khi địa chỉ đổi → mỗi bước có địa chỉ riêng (?buoc=…), mã sản phẩm sau # giữ nguyên
 function stepUrl(v){ const u = new URL(location.href); if (v) u.searchParams.set('buoc', v === 'checkout' ? 'dat-hang' : 'gio-hang'); else u.searchParams.delete('buoc'); return u.pathname + u.search + u.hash; }
-function pushV(v){ try { history.pushState({tt: v}, '', stepUrl(v)); hDepth++; } catch (e) {} }
+function pushV(v){ try { history.pushState({tt: v, d: hDepth + 1}, '', stepUrl(v)); hDepth++; } catch (e) {} }
 // tải lại trang khi đang ở bước giỏ hàng → bỏ ?buoc khỏi địa chỉ
 if (new URLSearchParams(location.search).has('buoc')) try { history.replaceState(null, '', stepUrl('')); } catch (e) {}
 function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
 function leaveCheckout(){ if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
+// Đóng giỏ: đổi màn ngay, rồi lùi lịch sử cho khớp (không chờ trình duyệt báo lại – Facebook báo chậm)
 function closeCart(){
-  if (hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); }       // popstate bên dưới sẽ đóng
-  else { $('cart').classList.remove('on'); if (view === 'done') view = 'cart'; }
-}
-window.addEventListener('popstate', e => {
-  const c = $('cart'); if (!c.classList.contains('on')) return;
-  hDepth = Math.max(0, hDepth - 1);
-  const s = e.state && e.state.tt;
   if (view === 'checkout') leaveCheckout();
-  if (view === 'done' && hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); return; }   // đặt xong: lùi 1 lần là ra trang sản phẩm
-  if (s && view !== 'done') { view = s; renderCart(); }
-  else { hDepth = 0; c.classList.remove('on'); if (view === 'done') view = 'cart'; }
+  $('cart').classList.remove('on'); if (view === 'done') view = 'cart';
+  if (hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); }
+}
+// Nút ‹ › của trình duyệt: hiện đúng màn ghi trong lịch sử (lùi và tiến đều được)
+window.addEventListener('popstate', e => {
+  const c = $('cart'), st = e.state || {}, s = st.tt, d = st.d || 0, on = c.classList.contains('on');
+  if (view === 'done' && on) {                         // đặt xong: lùi 1 lần là ra trang sản phẩm
+    if (d > 0) { hDepth = 0; history.go(-d); return; }
+    c.classList.remove('on'); view = 'cart'; hDepth = 0; return;
+  }
+  hDepth = d;
+  if (s) {
+    if (view === 'checkout' && s !== 'checkout') leaveCheckout();
+    if (view !== s || !on) { view = s; renderCart(); }
+    c.classList.add('on');
+  } else if (on) { if (view === 'checkout') leaveCheckout(); c.classList.remove('on'); }
 });
 $('cartBtn').onclick = () => openCart('cart');
 // Giỏ hàng mở → khóa trang sản phẩm bên dưới (iPhone kéo quá đầu/cuối hay bật bàn phím không làm trang dưới cuộn theo, lộ ra)
@@ -812,10 +819,12 @@ $('cart').addEventListener('touchend', e => {
   if (el.setSelectionRange && el.type !== 'tel') try { const n = el.value.length; el.setSelectionRange(n, n); } catch (_) {}
   setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); }, 0);
 }, {passive: false});
+// Nút "Quay lại" trên trang: đổi màn ngay 1 lần bấm, lịch sử lùi theo sau
 $('cBack').onclick = () => {
-  if (hDepth > 0) { if (view === 'done') closeCart(); else history.back(); return; }
-  if (view === 'checkout') { leaveCheckout(); view = 'cart'; renderCart(); }
-  else { $('cart').classList.remove('on'); if (view === 'done') { view = 'cart'; } }
+  if (view === 'checkout' && (hDepth >= 2 || hDepth === 0)) {   // vào từ giỏ hàng → về giỏ hàng
+    leaveCheckout(); view = 'cart'; renderCart();
+    if (hDepth >= 2) { hDepth--; history.back(); }
+  } else closeCart();
 };
 function shipBar(t){
   if (t.free) return `<div class="ship-bar done">✓ Đơn hàng được MIỄN PHÍ VẬN CHUYỂN<div class="prog"><i style="width:100%"></i></div></div>`;
