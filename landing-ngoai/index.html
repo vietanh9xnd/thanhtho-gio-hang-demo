@@ -918,7 +918,8 @@ function fillAddr(d){
     wl.onpointerdown = e => e.preventDefault();          // giữ focus ô gõ khi bấm chọn
     wl.onclick = e => { const b = e.target.closest('button'); if (b) { pick(b.textContent); wq.blur(); } };
     wq.onfocus = show;
-    wq.oninput = () => { sw.value = ''; box.classList.add('unset'); show(); };
+    // đã chọn phường/xã mà bấm xóa → xóa sạch ô 1 lần để gõ lại
+    wq.oninput = e => { if (sw.value && /^delete/.test(e.inputType || '')) wq.value = ''; sw.value = ''; box.classList.add('unset'); show(); };
     wq.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = wl.querySelector('button'); if (b && !wl.hidden) { pick(b.textContent); wq.blur(); } } };
     wq.onblur = () => setTimeout(() => {
       wl.hidden = true;
