@@ -347,6 +347,9 @@ async function createOrder(env, body, later) {
   const disc = body._disc;
   if (!disc) return pos(env, 'POST', '/orders', body);
   body.items = spread(disc.items, disc.want);
+  // gửi kèm total_discount lúc tạo dù POS bỏ qua: thử thật 01/12, đơn tạo CÓ trường này (#9900) về sau PUT ô Giảm giá được,
+  // đơn tạo KHÔNG có (#9906) thì PUT kiểu nào cũng bị bỏ qua. Nếu POS lại nhận cả 2 (giảm gấp đôi) thì moveOnce sửa ngay sau 4 giây.
+  body.total_discount = disc.want;
   const o = await pos(env, 'POST', '/orders', body);
   await queueMove(env, o.id, disc, later);
   return o;
@@ -576,7 +579,7 @@ async function editOrder(env, d, raw, later) {
   // thay sản phẩm + thông tin; giảm giá chia vào từng món trước (tiền đúng ngay), chuyển sang ô "Giảm giá" chạy nền
   const disc = body._disc;
   body.items = disc ? spread(disc.items, disc.want) : body.items.map(it => ({ ...it, discount_each_product: 0 }));
-  body.total_discount = 0;
+  body.total_discount = disc ? disc.want : 0;                        // xem ghi chú ở createOrder
   await pos(env, 'PUT', `/orders/${id}`, body);
 
   // đọc lại: sản phẩm phải khớp (tài liệu POS không nói PUT items thay hết hay cộng thêm)
