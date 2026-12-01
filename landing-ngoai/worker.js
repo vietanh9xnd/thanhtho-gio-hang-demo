@@ -19,6 +19,7 @@
  *                              mặc định là landing trên GitHub Pages
  *   RATE_ORDERS      (Text, tuỳ chọn) số đơn thật tối đa mỗi IP mỗi giờ, mặc định 10
  *   RATE_SESSIONS    (Text, tuỳ chọn) số khách điền dở (phiên) tối đa mỗi IP mỗi giờ, mặc định 10
+ *   EDIT_SECRET      (Secret, tuỳ chọn) khoá ký "mã sửa đơn"; chưa cài thì dùng PANCAKE_API_KEY
  *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
  *
@@ -28,6 +29,9 @@
  *   Quá DRAFT_MINUTES từ lần sửa cuối mà chưa xác nhận → lịch mỗi phút tạo ĐƠN NHÁP trong Pancake.
  *   Đơn nháp đã tạo thì KHÔNG bao giờ bị sửa. Khách sửa tiếp rồi lại bỏ dở quá hạn → tạo thêm đơn nháp mới.
  *   Khách đặt thật sau khi đã có đơn nháp → tạo đơn thật mới, đơn nháp giữ nguyên (tách riêng, nhân viên tự xử lý).
+ *   Đặt xong, Worker trả kèm "mã sửa" (ký bằng EDIT_SECRET, chưa cài thì dùng PANCAKE_API_KEY).
+ *   POST /sua-don (trong 5 phút sau khi đặt, đơn còn trạng thái Mới): khách sửa thông tin + sản phẩm → cập nhật đúng đơn đó,
+ *   tính lại tiền theo bảng giá; đọc lại đơn để kiểm tra, sản phẩm không khớp thì ghi cảnh báo vào ghi chú cho nhân viên.
  *   GET /kho?sp=TT033,TT018-Q: mẫu mã đang bán (màu/size/variation_id) cho landing – chỉ mã có trong bảng giá.
  *   Trang tra cứu (cần ?key=<ADMIN_TOKEN>):
  *   GET /kiem-tra?key=…: kiểm tra API key, SHOP_ID, D1, bảng giá.
@@ -45,6 +49,7 @@ const CATALOG_DEFAULT = 'https://vietanh9xnd.github.io/thanhtho-gio-hang-demo/la
 const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000;
 const PHONE_RE = /^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-46-9])\d{7}$/;
 const TAG_DRAFT = '[ĐƠN NHÁP – KHÁCH CHƯA BẤM ĐẶT HÀNG]';
+const EDIT_MS = 5 * 60000, EDIT_GRACE = 60000;                    // khách sửa đơn trong 5 phút (+1 phút bù lệch giờ máy)
 
 export default {
   async fetch(req, env) {
@@ -79,11 +84,12 @@ export default {
       if (url.pathname === '/nguon' && req.method === 'GET') return reply(await sources(env, url.searchParams.get('don'), url.searchParams.get('ten')));
       if (url.pathname === '/thu-giam' && req.method === 'GET') return reply(await probeDiscount(env, url.searchParams.get('id'), url.searchParams.get('tien')));
       if (url.pathname === '/don' && req.method === 'GET') return reply(await orderMoney(env, url.searchParams.get('id')));
-      if (req.method !== 'POST' || !['/nhap', '/dat-hang'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
+      if (req.method !== 'POST' || !['/nhap', '/dat-hang', '/sua-don'].includes(url.pathname)) return reply({ ok: false, error: 'Không có đường dẫn này' }, 404);
       if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
       if (!env.PANCAKE_API_KEY || !env.SHOP_ID) return reply({ ok: false, error: 'Worker chưa cài PANCAKE_API_KEY / SHOP_ID' }, 500);
 
-      const d = clean(await req.json().catch(() => null));
+      const raw = await req.json().catch(() => null);
+      const d = clean(raw);
       if (!d) return reply({ ok: false, error: 'Dữ liệu không hợp lệ' }, 400);
       if (!PHONE_RE.test(d.phone)) return reply({ ok: false, error: 'Số điện thoại không hợp lệ' }, 400);
       const bad = await applyCatalog(env, d);
@@ -97,6 +103,11 @@ export default {
       }
       if (!d.name || d.name.length < 2 || !d.address || d.address.length < 5 || !d.items.length)
         return reply({ ok: false, error: 'Thiếu họ tên, địa chỉ hoặc sản phẩm' }, 400);
+      if (url.pathname === '/sua-don') {
+        if (!(await allow(env, ip, 'sua', crypto.randomUUID(), limit(env.RATE_ORDERS) * 3)))
+          return reply({ ok: false, error: 'Bạn đã sửa đơn nhiều lần. Vui lòng nhắn tin cho shop để được hỗ trợ' }, 429);
+        return reply(await editOrder(env, d, raw));
+      }
       if (!(await allow(env, ip, 'don', crypto.randomUUID(), limit(env.RATE_ORDERS))))
         return reply({ ok: false, error: 'Bạn đã đặt nhiều đơn trong 1 giờ. Vui lòng nhắn tin cho shop để được hỗ trợ' }, 429);
       return reply(await placeOrder(env, d));
@@ -476,7 +487,64 @@ async function placeOrder(env, d) {
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
   const note = () => `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await createOrder(env, await orderBody(env, d, false, note));
-  return { ok: true, order_id: String(o.id), total: d.total, giam_gia: o.discErr || discWay || undefined, giam_gia_thu: o.discLog };
+  const ts = Date.now();
+  return { ok: true, order_id: String(o.id), total: d.total, ts, sua: await signEdit(env, o.id, ts),
+    giam_gia: o.discErr || discWay || undefined, giam_gia_thu: o.discLog };
+}
+
+/* ---------- Sửa đơn trong 5 phút sau khi đặt ---------- */
+// "mã sửa" = HMAC(mã đơn | giờ đặt): chỉ máy đã đặt đơn mới có, không đoán được, hết hạn sau 5 phút
+async function signEdit(env, id, ts) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.EDIT_SECRET || env.PANCAKE_API_KEY || '')),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`sua|${id}|${ts}`));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const vnTime = t => new Date(t + 7 * 3600000).toISOString().slice(11, 16);
+async function editOrder(env, d, raw) {
+  const id = String(raw && raw.order_id || ''), ts = Number(raw && raw.ts) || 0, sig = String(raw && raw.sua || '');
+  if (!/^\d{1,12}$/.test(id) || !ts || !sig) return { ok: false, error: 'Thiếu thông tin đơn cần sửa' };
+  if (!sameText(sig, await signEdit(env, id, ts))) return { ok: false, error: 'Không sửa được đơn này. Bạn nhắn tin cho shop giúp nhé' };
+  if (Date.now() - ts > EDIT_MS + EDIT_GRACE) return { ok: false, het_han: true, error: 'Đã quá 5 phút sau khi đặt. Bạn nhắn tin cho shop để sửa đơn nhé' };
+  if (!d.name || d.name.length < 2 || !d.address || d.address.length < 5 || !d.items.length)
+    return { ok: false, error: 'Thiếu họ tên, địa chỉ hoặc sản phẩm' };
+  const old = await pos(env, 'GET', `/orders/${id}`);
+  if (![0, 17].includes(Number(old.status)))                          // nhân viên đã xác nhận / xử lý → không cho khách tự sửa
+    return { ok: false, het_han: true, error: 'Shop đã xác nhận đơn rồi. Bạn nhắn tin cho shop để sửa đơn nhé' };
+
+  const note = () => `✏ KHÁCH ĐÃ SỬA ĐƠN lúc ${vnTime(Date.now())} (thông tin + sản phẩm bên dưới là bản mới nhất)\n` +
+    `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const body = await orderBody(env, d, false, note);
+  ['is_abandoned_order', 'status', 'order_sources', 'account', 'account_name', 'tags', 'is_webcake_abandoned_cart'].forEach(k => delete body[k]);
+  if (!body.items) return { ok: false, error: 'Chưa sửa được sản phẩm (shop chưa nối mẫu mã). Bạn nhắn tin cho shop giúp nhé' };
+  const disc = body._disc, want = disc ? disc.want : 0;
+  const plain = (disc ? disc.items : body.items).map(({ _price, ...it }) => ({ ...it, discount_each_product: 0 }));
+  if (want && discWay === 'items') { body.items = spread(disc.items, want); body.total_discount = 0; }
+  else { body.items = plain; body.total_discount = want; }
+  await pos(env, 'PUT', `/orders/${id}`, body);
+
+  // đọc lại: sản phẩm phải khớp (tài liệu POS không nói PUT items thay hết hay cộng thêm) + ô Giảm giá đúng số
+  let now = await pos(env, 'GET', `/orders/${id}`);
+  const count = list => (list || []).reduce((m, it) => (m[it.variation_id] = (m[it.variation_id] || 0) + (Number(it.quantity) || 0), m), {});
+  const a = count(body.items), b = count(now.items);
+  const itemsOk = Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
+  let discOk = true;
+  if (itemsOk && !(want && discWay === 'items')) {
+    const got = Number(now.total_discount) || 0;
+    if (got !== want) {
+      if (want) {
+        const r = await tryDiscount(env, id, want, plain, discWay && !['create', 'items'].includes(discWay) ? discWay : null);
+        if (r.way) discWay = r.way;
+        else { await pos(env, 'PUT', `/orders/${id}`, { items: spread(disc.items, want), total_discount: 0 }); discWay = 'items'; }
+      } else { await pos(env, 'PUT', `/orders/${id}`, { total_discount: 0 }); }
+      discOk = (Number((await pos(env, 'GET', `/orders/${id}`)).total_discount) || 0) === want;
+    }
+  }
+  if (!itemsOk || !discOk) {
+    await pos(env, 'PUT', `/orders/${id}`, { note: '⚠ KHÁCH SỬA ĐƠN NHƯNG ' + (itemsOk ? 'TIỀN GIẢM GIÁ' : 'SẢN PHẨM') +
+      ' TRONG ĐƠN CHƯA KHỚP – nhân viên sửa lại theo danh sách dưới\n' + note() }).catch(() => {});
+  }
+  return { ok: true, order_id: id, total: d.total, kiem_tra: itemsOk && discOk ? 'khop' : 'nhan_vien_xem_lai' };
 }
 
 async function check(env) {
