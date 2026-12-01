@@ -739,7 +739,7 @@ function renderShop(){
   $('page').innerHTML = `
     <section class="sh-hero">
       <div class="top"><img class="av" src="${SHOP.anh}" alt=""><div><h1>${esc(SHOP.ten)}</h1>
-        <div class="sub"><span><span class="star">★</span> ${SHOP.diem}/5</span><span>${all.length} mẫu đang bán</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div></div>
+        <div class="sub"><span><span class="star">★</span> ${SHOP.diem}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div></div>
       <div class="sh-perks"><div><b>Freeship</b>đơn từ ${FREE_SHIP_MIN / 1000}K</div><div><b>COD</b>kiểm tra hàng</div><div><b>Đổi trả</b>trong 3 ngày</div></div>
     </section>
     <div class="sh-tools">
