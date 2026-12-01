@@ -519,25 +519,33 @@ async function editOrder(env, d, raw) {
   if (!body.items) return { ok: false, error: 'Chưa sửa được sản phẩm (shop chưa nối mẫu mã). Bạn nhắn tin cho shop giúp nhé' };
   const disc = body._disc, want = disc ? disc.want : 0;
   const plain = (disc ? disc.items : body.items).map(({ _price, ...it }) => ({ ...it, discount_each_product: 0 }));
-  if (want && discWay === 'items') { body.items = spread(disc.items, want); body.total_discount = 0; }
-  else { body.items = plain; body.total_discount = want; }
+  // Bước 1: thay sản phẩm + thông tin, KHÔNG kèm giảm giá (POS tính lại tiền sau khi đổi items,
+  // gửi giảm giá chung 1 lần thì bị ghi đè – lần thử 01/12 đơn #9897 bị đẩy sang "Khuyến mãi" của món)
+  body.items = plain;
   await pos(env, 'PUT', `/orders/${id}`, body);
 
-  // đọc lại: sản phẩm phải khớp (tài liệu POS không nói PUT items thay hết hay cộng thêm) + ô Giảm giá đúng số
-  let now = await pos(env, 'GET', `/orders/${id}`);
+  // đọc lại: sản phẩm phải khớp (tài liệu POS không nói PUT items thay hết hay cộng thêm)
+  await sleep(1200);
+  const now = await pos(env, 'GET', `/orders/${id}`);
   const count = list => (list || []).reduce((m, it) => (m[it.variation_id] = (m[it.variation_id] || 0) + (Number(it.quantity) || 0), m), {});
   const a = count(body.items), b = count(now.items);
   const itemsOk = Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]);
+
+  // Bước 2: đặt ô "Giảm giá" bằng 1 lệnh riêng (giống lúc tạo đơn), đọc lại vài lần cho chắc
   let discOk = true;
-  if (itemsOk && !(want && discWay === 'items')) {
-    const got = Number(now.total_discount) || 0;
-    if (got !== want) {
-      if (want) {
-        const r = await tryDiscount(env, id, want, plain, discWay && !['create', 'items'].includes(discWay) ? discWay : null);
-        if (r.way) discWay = r.way;
-        else { await pos(env, 'PUT', `/orders/${id}`, { items: spread(disc.items, want), total_discount: 0 }); discWay = 'items'; }
-      } else { await pos(env, 'PUT', `/orders/${id}`, { total_discount: 0 }); }
-      discOk = (Number((await pos(env, 'GET', `/orders/${id}`)).total_discount) || 0) === want;
+  const readDisc = async () => Number((await pos(env, 'GET', `/orders/${id}`)).total_discount) || 0;
+  if (itemsOk && (Number(now.total_discount) || 0) !== want) {
+    discOk = false;
+    for (let k = 0; k < 2 && !discOk; k++) {
+      await pos(env, 'PUT', `/orders/${id}`, { total_discount: want }).catch(() => {});
+      for (let t = 0; t < 3 && !discOk; t++) { await sleep(700 + 500 * t); discOk = (await readDisc()) === want; }
+    }
+    if (!discOk && want) {                                            // đường lui: giảm vào từng món, tiền cần thu vẫn đúng
+      await pos(env, 'PUT', `/orders/${id}`, { items: spread(disc.items, want), total_discount: 0 });
+      await sleep(800);
+      const o = await pos(env, 'GET', `/orders/${id}`);
+      const itemDisc = (o.items || []).reduce((s, it) => s + (Number(it.discount_each_product) || 0) * (Number(it.quantity) || 0), 0);
+      discOk = itemDisc === want || (Number(o.total_discount) || 0) === want;
     }
   }
   if (!itemsOk || !discOk) {
