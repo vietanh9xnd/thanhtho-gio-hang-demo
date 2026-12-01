@@ -584,8 +584,10 @@ const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
 
 /* ===== THÔNG TIN SHOP (dùng chung mọi sản phẩm, lấy từ trang gốc thanhthoclothing.top) ===== */
-// "Đã bán" của shop: 58.3k ngày 01/12/2026, mỗi ngày (giờ VN) +0.1k
-const DA_BAN = () => (58.3 + 0.1 * Math.max(0, Math.floor((Date.now() + 7 * 3600e3 - Date.UTC(2026, 11, 1)) / 864e5))).toFixed(1) + 'k';
+// "Đã bán": số gốc tính ngày 01/12/2026, mỗi ngày (giờ VN) +0.1k – cả shop (58.3k) lẫn từng sản phẩm ("sold" trong dữ liệu)
+const NGAY = () => Math.max(0, Math.floor((Date.now() + 7 * 3600e3 - Date.UTC(2026, 11, 1)) / 864e5));
+const DA_BAN = () => (58.3 + 0.1 * NGAY()).toFixed(1) + 'k';
+const SOLD = p => { const m = /^([\d.]+)\s*([kK])$/.exec(p.sold || ''); return m ? (parseFloat(m[1]) + 0.1 * NGAY()).toFixed(1) + m[2] : (p.sold || ''); };
 const SHOP = {
   ten: 'THANH THỎ - Clothing', diem: '4.9', hotline: '0967.655.775',
   anh: 'https://content.pancake.vn/1/s446x595/fwebp80/6d/9c/a3/20/61ea72752687f7a6c084bdfd75f4cf6c06fd7d76e49920f1a995202a-w:960-h:1280-l:138006-t:image/jpeg.jpg',
@@ -724,7 +726,7 @@ function shopCard(c){
     <div class="in">
       <button class="n" data-go="${c}">${esc(p.name)}</button>
       <div class="pr"><small>từ</small><b>${vnd(minPrice(p))}</b><s>${vnd(p.old)}</s></div>
-      <div class="mt"><span><span class="star">★</span> ${esc(rt.diem)}</span><span>Đã bán ${esc(p.sold || '')}</span></div>
+      <div class="mt"><span><span class="star">★</span> ${esc(rt.diem)}</span><span>Đã bán ${esc(SOLD(p))}</span></div>
       <button class="qa" data-quick="${c}">+ Thêm vào giỏ</button>
     </div></div>`;
 }
@@ -788,7 +790,7 @@ function renderPage(){
     <div class="block price-blk">
       <div class="price-row"><span class="price">${vnd(shown)}</span><span class="old">${vnd(p.old)}</span><span class="off">-${off}%</span><span class="save">Tiết kiệm tới ${off}%</span></div>
       <div class="title">${esc(p.name)}</div>
-      <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(p.sold)}</span><span class="free">Miễn phí vận chuyển</span></div>
+      <div class="meta"><span><span class="star">★</span> ${esc(rt.diem)}/5 (${esc(rt.luot)})</span><span>Đã bán ${esc(SOLD(p))}</span><span class="free">Miễn phí vận chuyển</span></div>
     </div>
     <div class="block info-blk">
       ${p.mau ? `<div class="row"><span class="k">Màu sắc</span><span class="v swatches">${p.mau.map(m => `<button class="sw${m.n === (pageColor[cur] || p.mau[0].n) ? ' on' : ''}" data-mau="${esc(m.n)}"><img src="${IMG(m.imgs[0])}" alt="" loading="lazy"><span>${esc(m.n)}</span></button>`).join('')}</span></div>` : ''}
