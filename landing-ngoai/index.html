@@ -338,12 +338,16 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .mini{font-size:13px}
 .mini .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .mini .r:last-child{border-bottom:0}
-.mini .pk{font-size:13px;padding:7px 0}
+.mini .pk{font-size:13px;padding:6px 0;align-items:stretch}
 .mini .pk:first-of-type{border-top:0}
-.mini .pk img{width:42px;height:56px;flex-basis:42px}
-.mini .pk .step{display:flex;width:max-content;margin-top:5px;border-radius:5px}
-.mini .pk .step button{width:26px;height:24px;font-size:15px;line-height:1}
-.mini .pk .step span{width:30px;font-size:12.5px}
+.mini .pk img{width:36px;height:48px;flex-basis:36px}
+.mini .pk .n{display:flex;flex-direction:column;justify-content:center}
+.mini .pk .rt{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:4px}
+.mini .pk .ctl{display:flex;align-items:center}
+.mini .pk .step{display:flex;border-radius:5px}
+.mini .pk .step button{width:22px;height:22px;font-size:14px;line-height:1}
+.mini .pk .step span{width:24px;font-size:12px}
+.mini .pk .rm2{padding:3px 0 3px 8px}
 .ok-box{text-align:center;padding:30px 18px}
 .ok-box .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;display:grid;place-items:center;margin:0 auto 12px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
@@ -806,7 +810,7 @@ function renderCart(){
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
       </form>
       <div class="form"><h3>Phương thức thanh toán</h3><div class="cod">💵 Thanh toán khi nhận hàng (COD)</div></div>
-      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div></div><b>${vnd(total)}</b><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div>`; }).join('')}</div>`;
+      <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><div class="ctl"><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div><button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button></div></div></div>`; }).join('')}</div>`;
     sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">Xác nhận đặt hàng · ${vnd(t.total)}</button>`);
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
