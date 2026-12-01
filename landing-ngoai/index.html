@@ -377,6 +377,8 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .ord-card .ln{font-size:13px;padding:3px 0;display:flex;justify-content:space-between;gap:10px}
 .ord-card .ln span:last-child{white-space:nowrap}
 .ord-card .meta{color:#444;font-size:13px;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);line-height:1.6}
+.ord-card .ord-items{margin-top:4px}
+.ord-card .ord-items .pk .q{color:var(--muted);font-size:12.5px}
 .ord-card .meta{display:block}
 .ord-card .meta > div{display:block}
 .ord-card .meta span{color:var(--muted)}
@@ -1063,7 +1065,8 @@ const editLeft = o => o && o.sua ? EDIT_MS - (Date.now() - o.at) : 0;
 const mmss = ms => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 const when = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())} · ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`; };
 function ordLine(i){
-  try { const {p, v, total} = lineInfo(i); return `<div class="ln"><span>${esc(lineName(p, v))}${i.color ? ' · ' + esc(i.color) : ''} · Size ${esc(i.size)} × ${i.qty}</span><span>${vnd(total)}</span></div>`; }
+  // giống dòng sản phẩm ở màn "Thông tin đặt hàng" (ảnh, tên, màu · size, giá), số lượng chỉ để xem
+  try { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><small class="q">x${i.qty}</small></div></div>`; }
   catch (e) { return `<div class="ln"><span>${esc(i.code)} · Size ${esc(i.size)} × ${i.qty}</span><span></span></div>`; }
 }
 // chi tiết thanh toán của 1 đơn đã đặt, giống khối tổng tiền lúc đặt hàng
@@ -1084,7 +1087,7 @@ function renderOrders(){
   if (!list.length) { body.innerHTML = '<div class="empty"><p>Chưa có đơn nào trên máy này</p></div>'; return; }
   body.innerHTML = list.map(o => `<div class="ord-card">
       <h4><span>Đơn #${esc(o.id)}${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
-      ${(o.items || []).map(ordLine).join('')}
+      <div class="mini ord-items">${(o.items || []).map(ordLine).join('')}</div>
       ${ordPay(o)}
       <div class="meta"><div><span>Tên:</span> <b>${esc((o.form && o.form.full_name) || '')}</b></div><div><span>SĐT:</span> <b>${esc((o.form && o.form.phone_number) || '')}</b></div><div><span>Địa chỉ:</span> <b>${esc(o.address || '')}</b></div></div>
       ${editLeft(o) > 0 ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
