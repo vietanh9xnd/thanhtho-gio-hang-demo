@@ -773,7 +773,11 @@ $('barBuy').onclick = () => openSheet(cur, 'buy');
 let view = 'cart';
 // Mỗi màn giỏ hàng / đặt hàng là 1 bước lịch sử → nút ‹ của trình duyệt (Facebook, Safari) và vuốt mép trái quay lại được
 let hDepth = 0;
-function pushV(v){ try { history.pushState({tt: v}, ''); hDepth++; } catch (e) {} }
+// Trình duyệt trong Facebook chỉ bật nút ‹ khi địa chỉ đổi → mỗi bước có địa chỉ riêng (?buoc=…), mã sản phẩm sau # giữ nguyên
+function stepUrl(v){ const u = new URL(location.href); if (v) u.searchParams.set('buoc', v === 'checkout' ? 'dat-hang' : 'gio-hang'); else u.searchParams.delete('buoc'); return u.pathname + u.search + u.hash; }
+function pushV(v){ try { history.pushState({tt: v}, '', stepUrl(v)); hDepth++; } catch (e) {} }
+// tải lại trang khi đang ở bước giỏ hàng → bỏ ?buoc khỏi địa chỉ
+if (new URLSearchParams(location.search).has('buoc')) try { history.replaceState(null, '', stepUrl('')); } catch (e) {}
 function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
 function leaveCheckout(){ if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
 function closeCart(){
