@@ -255,16 +255,29 @@ function sameText(a, b) {
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 // Tên dòng giống giỏ hàng: áo / váy lẻ → tên phân loại; Cả set → tên SP; loại khác → tên SP – phân loại
 const lineName = i => i.varId === 'ao' || i.varId === 'vay' ? i.variant : i.varId === 'set' ? i.product : i.product + ' – ' + i.variant;
+/* Ghi chú đơn POS:
+   ── các dòng TRẠNG THÁI (mỗi dòng 1 việc, Worker tự thay khi có tin mới): ✅/⚠ tiền · ⚠ tự ghép · 📎 biên lai · ✏ sửa đơn · 💳 chờ CK
+   ── SẢN PHẨM ── TIỀN ── KHÁCH (ghi chú, trang) */
+const SEP = '──────────';
 function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
-  return d.items.map(i => `• ${lineName(i)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}` +
-    ` (Mã SP: ${i.skus && i.skus.length ? i.skus.join(' + ') : i.code})`).join('\n') +
-    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giảm giá: -${vnd(d.combo)}` : ''}${d.ck ? ` · Giảm CK trước: -${vnd(d.ck)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · ` +
-    (d.tt === 'ck' ? `Cần chuyển khoản: ${vnd(d.total)}` : `Tổng COD: ${vnd(d.total)}`);
+  const items = d.items.map(i => `• ${lineName(i)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}\n` +
+    `   Mã: ${i.skus && i.skus.length ? i.skus.join(' + ') : i.code}`).join('\n');
+  const money = [`Tạm tính: ${vnd(d.sub)}`, d.combo ? `Giảm giá set: -${vnd(d.combo)}` : '', d.ck ? `Giảm CK trước: -${vnd(d.ck)}` : '',
+    `Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'}`, d.tt === 'ck' ? `CẦN CHUYỂN KHOẢN: ${vnd(d.total)}` : `TỔNG COD: ${vnd(d.total)}`].filter(Boolean).join('\n');
+  return `${SEP}\nSẢN PHẨM\n${items}\n${SEP}\n${money}`;
 }
-// dòng đầu ghi chú cho đơn chọn chuyển khoản (lúc đặt / sửa); khi nhận tiền Worker ghi thêm dòng "ĐÃ NHẬN" lên trên
-const ckHead = d => d.tt === 'ck' ? `💳 KHÁCH CHỌN CHUYỂN KHOẢN TRƯỚC (đã giảm ${vnd(d.ck)}) – nội dung CK: ${ckCode('<mã đơn>')} – ` +
-  `CHƯA NHẬN TIỀN thì chưa gửi hàng (có tiền Worker tự ghi "ĐÃ NHẬN" lên đầu ghi chú)\n` : '';
+// phần cuối: ghi chú của khách + trang đặt (mã SP thay cho cả đường link dài)
+const tailText = d => {
+  const t = [d.note ? 'Khách ghi chú: ' + d.note : '', d.src ? 'Trang: ' + d.src : d.page ? 'Trang: ' + d.page : ''].filter(Boolean);
+  return t.length ? `\n${SEP}\n${t.join('\n')}` : '';
+};
+// dòng trạng thái cho đơn chọn chuyển khoản (lúc đặt / sửa); nhận đủ tiền thì Worker thay bằng dòng ✅
+const ckHead = d => d.tt === 'ck' ? `💳 CHỜ CHUYỂN KHOẢN ${vnd(d.total)} (đã giảm ${vnd(d.ck)}, ND: TTD + mã đơn) – CHƯA NHẬN TIỀN THÌ CHƯA GỬI HÀNG\n` : '';
+// các dòng trạng thái Worker tự quản (để thay / xoá khi có tin mới); gồm cả kiểu cũ
+const MONEY_LINE = /^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|✅ ĐÃ CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN|⚠ MỚI NHẬN|⚠ Tự ghép theo biên lai|⚠ Chưa tự điền)/;
+const BILL_LINE = /^📎 (KHÁCH GỬI BIÊN LAI|Khách gửi biên lai)/;
+const dropLines = (note, re) => String(note || '').split('\n').filter(l => !re.test(l)).join('\n');
 
 /* ---------- gọi Pancake POS ---------- */
 async function pos(env, method, path, body) {
@@ -499,7 +512,7 @@ async function sources(env, orderId, names) {
   return out;
 }
 const WARN = d => d.unverified ? '⚠ CHƯA KIỂM TRA ĐƯỢC GIÁ (Worker không đọc được bảng giá) – nhân viên đối chiếu giá trước khi gửi\n' : '';
-const draftNote = d => `${TAG_DRAFT}\n${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+const draftNote = d => `${TAG_DRAFT}\n${WARN(d)}${cartText(d)}${tailText(d)}`;
 
 /* ---------- D1: giữ thông tin khách điền dở ---------- */
 let tableReady = false;
@@ -569,7 +582,7 @@ async function placeOrder(env, d) {
   // Xoá phần chờ của khách: chưa quá hạn thì sẽ KHÔNG có đơn nháp; đã có đơn nháp thì giữ nguyên đơn đó.
   const DB = await db(env);
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
-  const note = () => `${ckHead(d)}${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const note = () => `${ckHead(d)}${WARN(d)}${cartText(d)}${tailText(d)}`;
   const o = await createOrder(env, await orderBody(env, d, false, note));
   const ts = Date.now();
   if (d.tt === 'ck' && DB) await DB.prepare("INSERT OR REPLACE INTO ck (id, need, paid, state, at, synced) VALUES (?, ?, 0, 'cho', ?, 1)").bind(String(o.id), d.total, ts).run();
@@ -646,8 +659,8 @@ async function receipt(env, raw, host) {
   try {
     const o = await pos(env, 'GET', `/orders/${id}`);
     const link = await receiptLink(env, id, host);
-    const line = `📎 KHÁCH GỬI BIÊN LAI lúc ${vnTime(Date.now())} (khách báo đã chuyển ${vnd(tien)}) – chưa thấy tiền khớp, nhân viên kiểm tra: ${link}\n`;
-    await pos(env, 'PUT', `/orders/${id}`, { note: line + String(o.note || '').replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '') });
+    const line = `📎 Khách gửi biên lai ${vnTime(Date.now())} (báo đã chuyển ${vnd(tien)}), chưa khớp tiền – xem ảnh: ${link}\n`;
+    await pos(env, 'PUT', `/orders/${id}`, { note: line + dropLines(o.note, BILL_LINE) });
     await addTag(env, id, o);
   } catch (e) {}
   return { ok: true, ghep: false };
@@ -687,14 +700,17 @@ async function syncPaid(env, id) {
     await pos(env, 'PUT', `/orders/${id}`, { transfer_money: r.paid });
     prepaidOk = Number((await pos(env, 'GET', `/orders/${id}`)).transfer_money) === r.paid;
   } catch (e) {}
-  const head = (r.paid >= r.need
-    ? `✅ ĐÃ NHẬN CHUYỂN KHOẢN ${vnd(r.paid)} lúc ${vnTime(Date.now())}${r.paid > r.need ? ` (khách chuyển THỪA ${vnd(r.paid - r.need)})` : ''} – thu COD 0đ`
-    : `⚠ KHÁCH MỚI CHUYỂN ${vnd(r.paid)} / cần ${vnd(r.need)} (THIẾU ${vnd(r.need - r.paid)}) – nhân viên liên hệ khách`) +
-    (r.ghep === 'bien_lai' ? ` – ⚠ TỰ GHÉP THEO BIÊN LAI (khách ghi sai nội dung), nhân viên đối chiếu ảnh: ${await receiptLink(env, id)}` : '') +
-    (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Tiền chuyển khoản, nhân viên điền tay') + '\n';
-  // bỏ dòng báo tiền cũ (và dòng "khách gửi biên lai" khi đã nhận đủ)
-  let old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');
-  if (r.paid >= r.need) old = old.replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '');
+  const full = r.paid >= r.need;
+  const head = [
+    full ? `✅ ĐÃ CHUYỂN KHOẢN ĐỦ ${vnd(r.paid)} · ${vnTime(Date.now())} · COD 0đ${r.paid > r.need ? ` · khách chuyển THỪA ${vnd(r.paid - r.need)}` : ''}`
+         : `⚠ MỚI NHẬN ${vnd(r.paid)} / ${vnd(r.need)} – THIẾU ${vnd(r.need - r.paid)}, liên hệ khách`,
+    r.ghep === 'bien_lai' ? `⚠ Tự ghép theo biên lai (khách ghi sai nội dung) – đối chiếu ảnh: ${await receiptLink(env, id)}` : '',
+    prepaidOk ? '' : '⚠ Chưa tự điền được ô Tiền chuyển khoản – nhân viên điền tay'
+  ].filter(Boolean).join('\n') + '\n';
+  // thay các dòng báo tiền cũ; nhận đủ thì bỏ luôn dòng 💳 chờ CK và 📎 biên lai
+  let old = dropLines(o.note, MONEY_LINE);
+  if (full) old = dropLines(old, new RegExp(BILL_LINE.source + '|^💳'));
+  else if (r.ghep === 'bien_lai') old = dropLines(old, BILL_LINE);         // đã ghép theo biên lai → dòng "chưa khớp tiền" hết đúng
   await pos(env, 'PUT', `/orders/${id}`, { note: head + old });
   if (r.ghep === 'bien_lai') await addTag(env, id, o);                    // thẻ "Kiểm tra biên lai" cho nhân viên lọc
   await DB.prepare('UPDATE ck SET synced = 1 WHERE id = ? AND paid = ?').bind(id, r.paid).run();
@@ -732,8 +748,7 @@ async function editOrder(env, d, raw) {
   if (ck && ck.paid > 0)                                              // đã có tiền chuyển vào → không cho tự sửa (lệch số tiền)
     return { ok: false, het_han: true, error: 'Đơn đã nhận chuyển khoản. Bạn nhắn tin cho shop để sửa đơn nhé' };
 
-  const note = () => `✏ KHÁCH ĐÃ SỬA ĐƠN lúc ${vnTime(Date.now())} (thông tin + sản phẩm bên dưới là bản mới nhất)\n` +
-    `${ckHead(d)}${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const note = () => `✏ Khách sửa đơn lúc ${vnTime(Date.now())} (bên dưới là bản mới nhất)\n${ckHead(d)}${WARN(d)}${cartText(d)}${tailText(d)}`;
   const body = await orderBody(env, d, false, note);
   ['is_abandoned_order', 'status', 'order_sources', 'account', 'account_name', 'tags', 'is_webcake_abandoned_cart'].forEach(k => delete body[k]);
   if (!body.items) return { ok: false, error: 'Chưa sửa được sản phẩm (shop chưa nối mẫu mã). Bạn nhắn tin cho shop giúp nhé' };
