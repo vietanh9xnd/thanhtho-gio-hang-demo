@@ -418,6 +418,29 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .ed-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:31;background:#8a5a00;color:#fff;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);white-space:nowrap}
 .ed-pill[hidden]{display:none}
 .ok-box .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;display:grid;place-items:center;margin:0 auto 12px}
+/* chọn cách thanh toán + khung chuyển khoản */
+.po-list{display:flex;flex-direction:column;gap:8px}
+.po{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff}
+.po.on{border-color:var(--brand);background:#fff7f3}
+.po input{margin-top:3px;accent-color:var(--brand)}
+.po b{display:block;font-size:14px;font-weight:600}
+.po small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.po-tag{display:inline-block;background:var(--brand);color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.pbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0 0;text-align:left}
+.pbox.paid{background:#f0faf3;border-color:#bfe5cb;color:#1d6b38}
+.pbox.paid b{display:block;font-size:14.5px}.pbox.paid small{display:block;margin-top:4px;color:#3d7a52}
+.pb-qr{display:block;width:220px;max-width:100%;aspect-ratio:1;margin:0 auto 10px;border-radius:6px;background:#f6f6f6}
+.pb-rows>div{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:13px}
+.pb-rows>div:first-child{border-top:0}
+.pb-rows span{color:var(--muted);width:96px;flex:none}
+.pb-rows b{flex:1;min-width:0;overflow-wrap:anywhere}
+.pb-money{color:var(--brand)}
+.pb-cp{flex:none;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#333}
+.pb-st{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:#fff7e6;color:#8a5a00;border-radius:6px;font-size:13px}
+.pb-dot{width:8px;height:8px;border-radius:50%;background:#e0a100;flex:none;animation:pbp 1.2s infinite}
+@keyframes pbp{50%{opacity:.25}}
+.pb-tip{display:block;color:var(--muted);font-size:12px;margin-top:8px}
+.ord-card .pbox{margin-top:10px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
 
 /* ===== TRANG CỬA HÀNG (#cua-hang) ===== */
@@ -571,6 +594,11 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
   "TT003": {"name": "Set áo voan chấm bi & chân váy A", "old": 550000, "sold": "2.4K", "imgs": ["https://content.pancake.vn/1/s840x1298/fwebp80/b6/27/c7/ae/e36969b9fd5c63000171a2481440ce32a4ebb3494fc36d96cc182024-w:1326-h:2048-l:521843-t:image/jpeg.jpg", "https://content.pancake.vn/1/fwebp80/d7/10/7f/08/1bac0f0b1dc56473f2f203a748b3cddefa93bcbfa1072f5d8f36ac3c-w:718-h:1280-l:73181-t:image/jpeg.jpg", "https://content.pancake.vn/1/s852x1280/fwebp80/07/20/7d/df/28bd26cd06e453aa1598486b87f0cb0c31695dda3624511a5a4470d9-w:1364-h:2048-l:477653-t:image/jpeg.jpg", "https://content.pancake.vn/1/fwebp80/91/3a/c0/b8/62b210b0c2033d00b561d0289c8eae4b208a243635ef20c0d6d19137-w:721-h:1280-l:70697-t:image/jpeg.jpg", "https://content.pancake.vn/1/fwebp80/60/35/a9/7f/c83675d1821845efb81443afb8d11654123e916bf4496ab0b05e652b-w:721-h:1280-l:70688-t:image/jpeg.jpg", "https://content.pancake.vn/1/fwebp80/c6/f2/a0/e0/4c759f2e2704f1e8c890ec0c3586ea5dc34216859941d6beda8d5be0-w:719-h:1280-l:63292-t:image/jpeg.jpg", "https://content.pancake.vn/1/fwebp80/a0/b6/09/6c/7dee66fbf47bb0cc2a0b7afec50cb485804acc4afe55cebe4369069f-w:719-h:1280-l:71570-t:image/jpeg.jpg"], "vars": [{"id": "ao", "n": "Áo voan chấm bi", "p": 380000}, {"id": "vay", "n": "Chân váy A", "p": 370000}, {"id": "set", "n": "Cả set", "p": 730000, "free": true}], "pos": {"ao": ["TT003-A"], "vay": ["TT003-Q"], "set": ["TT003-A", "TT003-Q"]}, "desc": "Áo voan tơ kem chấm bi tay bồng cổ cao xếp ly & chân váy A nâu hạt dẻ có nắp túi giả.", "show": 380000, "rating": {"diem": "5.0", "luot": "1.6k"}, "badges": ["Sản phẩm hàng đầu", "Top bán chạy nhất"], "reviews": [{"ten": "Nghiêm Thùy Linh", "sao": 5, "noi_dung": "Áo voan tơ kem chấm bi nhẹ tênh, tay bồng cổ cao xếp ly tỉ mỉ nhìn rất tiểu thư. Phối chân váy A nâu hạt dẻ đúng gu vintage."}, {"ten": "Lưu Hà My", "sao": 5, "noi_dung": "Chân váy chéo Hàn dày, xoè nhẹ, 2 nắp túi giả bản to dễ thương. Mặc đi làm hay đi hẹn hò đều hợp."}, {"ten": "Vương Thảo Nguyên", "sao": 5, "noi_dung": "Voan có lớp lót nên không lộ, giặt tay giữ màu tốt. Shop gói hàng xinh, giao 2 ngày là nhận."}], "mota": [["Sản phẩm", ["Set áo voan chấm bi & chân váy A"]], ["Mô tả tổng quan", ["Áo tay bồng với phần cổ cao xếp ly, áo mặc chui.", "Váy A có độ xòe nhẹ, điểm hai nắp túi giả."]], ["Đặc điểm kỹ thuật", ["Chất liệu: áo voan tơ, chân váy chất chéo Hàn cao cấp.", "Set trang phục là sự kết hợp nhẹ nhàng của áo tay bồng với phần cổ cao xếp ly tỉ mỉ và chân váy A xòe nhẹ, điểm xuyết hai nắp túi giả to bản ở hai bên hông.", "Màu sắc: áo kem chấm bi, chân váy nâu hạt dẻ."]], ["Ưu điểm sản phẩm", ["Set mang lại cho người mặc cảm giác thoải mái từ chất liệu đến kiểu dáng. Set đồ mang đậm nét tính nữ, điệu đà mà không kém phần năng động, phù hợp với các chuyến du lịch, đi chơi.", "Set che khuyết điểm bắp tay, khoe dáng chân giúp tổng thể cao gọn.", "Set dễ mặc, tiện lợi, dễ ứng dụng.", "Màu sắc trẻ trung.", "Thấm hút mồ hôi.", "Phù hợp mặc đi cafe, đi du lịch, đi dạo phố.", "Phù hợp thời tiết hè thu."]], ["Hướng dẫn sử dụng", ["Giặt tay hoặc giặt máy với chế độ nhẹ nhàng.", "Không sử dụng chất tẩy mạnh.", "Ủi nhẹ nhàng ở nhiệt độ thích hợp."]]], "size": [["S", "40-48kg"], ["M", "48-55kg"], ["L", "55-60kg"], ["XL", "60-68kg"]]}
 }
 </script>
+<!-- ===== CHUYỂN KHOẢN TRƯỚC (Worker cũng đọc khối này): "bat": true để bật; "ngan_hang" = mã VietQR của ngân hàng
+     (MB, ACB, TPB, ICB = VietinBank, OCB, VCB, TCB…); "so_tk"; "chu_tk" (viết hoa không dấu); "giam" = số tiền giảm khi chuyển khoản trước -->
+<script type="application/json" id="thanh-toan">
+{"bat": true, "ngan_hang": "MB", "so_tk": "0916180193", "chu_tk": "DANG VIET ANH", "giam": 10000}
+</script>
 <script>
 /* ===== DỮ LIỆU SẢN PHẨM: sửa trong khối <script id="san-pham"> ở trên ===== */
 const PRODUCTS = JSON.parse(document.getElementById('san-pham').textContent);
@@ -588,6 +616,10 @@ const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
    Để trống = chế độ demo, không gửi đơn đi đâu. */
 const WORKER_URL = 'https://thanhtho-don.dangvietanh1801.workers.dev';
 const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
+// Chuyển khoản trước: cấu hình ở khối <script id="thanh-toan">
+const CK = (() => { try { return JSON.parse(document.getElementById('thanh-toan').textContent) || {}; } catch (e) { return {}; } })();
+const CK_ON = !!(CK.bat && CK.ngan_hang && CK.so_tk && WORKER_URL), CK_GIAM = Math.max(0, parseInt(CK.giam, 10) || 0);
+const qrUrl = (tien, nd) => `https://img.vietqr.io/image/${encodeURIComponent(CK.ngan_hang)}-${encodeURIComponent(CK.so_tk)}-compact2.png?amount=${tien}&addInfo=${encodeURIComponent(nd)}&accountName=${encodeURIComponent(CK.chu_tk || '')}`;
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
 
 /* ===== THÔNG TIN SHOP (dùng chung mọi sản phẩm, lấy từ trang gốc thanhthoclothing.top) ===== */
@@ -666,13 +698,16 @@ function comboOf(items){
   });
   return out;
 }
-function totals(list = cart){
+// cách thanh toán khách đang chọn (ô chọn trong form đặt hàng, hoặc lần chọn đã lưu)
+function payTT(){ if (!CK_ON) return 'cod'; const f = $('coForm'); const v = f ? new FormData(f).get('tt') : loadForm().tt; return v === 'ck' ? 'ck' : 'cod'; }
+function totals(list = cart, tt = payTT()){
   const sub = list.reduce((s, i) => s + lineInfo(i).total, 0);
   const combo = comboOf(list), after = sub - combo.off;
   const hasFreeVar = list.some(i => lineInfo(i).v.free);
   const free = after >= FREE_SHIP_MIN || hasFreeVar || combo.n > 0;
   const ship = list.length ? (free ? 0 : SHIP_FEE) : 0;
-  return {sub, combo, ship, total: after + ship, free, count: list.reduce((s, i) => s + i.qty, 0)};
+  const ck = tt === 'ck' && list.length ? Math.min(CK_GIAM, after + ship) : 0;   // giảm khi chuyển khoản trước (Worker tính lại y hệt)
+  return {sub, combo, ship, ck, tt, total: after + ship - ck, free, count: list.reduce((s, i) => s + i.qty, 0)};
 }
 function renderBadge(bump){
   const n = totals(cart).count, b = $('badge');
@@ -809,7 +844,7 @@ function renderPage(){
     </div>
     <div class="block info-blk">
       ${p.mau ? `<div class="row"><span class="k">Màu sắc</span><span class="v swatches">${p.mau.map(m => `<button class="sw${m.n === (pageColor[cur] || p.mau[0].n) ? ' on' : ''}" data-mau="${esc(m.n)}"><img src="${IMG(m.imgs[0])}" alt="" loading="lazy"><span>${esc(m.n)}</span></button>`).join('')}</span></div>` : ''}
-      <div class="row"><span class="k">Thanh toán</span><span class="v">Thanh toán khi nhận hàng (COD)</span></div>
+      <div class="row"><span class="k">Thanh toán</span><span class="v">Thanh toán khi nhận hàng (COD)${CK_ON && CK_GIAM ? ` · <span class="free">Chuyển khoản trước giảm ${vnd(CK_GIAM)}</span>` : ''}</span></div>
       <div class="row"><span class="k">Vận chuyển</span><span class="v"><s style="color:#999">${vnd(SHIP_OLD)}</s> ${vnd(SHIP_FEE)} · <span class="free">Miễn phí đơn từ ${vnd(FREE_SHIP_MIN)}</span></span></div>
       <div class="row"><span class="k">Đổi trả</span><span class="v">Trả hàng trong 3 ngày · Kiểm tra hàng trước khi thanh toán</span></div>
       <div class="trust">
@@ -1097,7 +1132,16 @@ function sumHtml(t, btn){
   return `<div class="l"><span>Tạm tính (${t.count} sản phẩm)</span><span>${vnd(t.sub)}</span></div>
     ${t.combo.off ? `<div class="l"><span>Giảm giá</span><span class="free">-${vnd(t.combo.off)}</span></div>` : ''}
     <div class="l"><span>Phí vận chuyển</span><span>${t.ship ? vnd(t.ship) : '<span class="free">Miễn phí</span>'}</span></div>
-    <div class="l t"><span>Tổng thanh toán</span><b>${vnd(t.total)}</b></div>${btn}`;
+    ${t.ck ? `<div class="l"><span>Giảm chuyển khoản trước</span><span class="free">-${vnd(t.ck)}</span></div>` : ''}
+    <div class="l t"><span>${t.tt === 'ck' ? 'Cần chuyển khoản' : 'Tổng thanh toán'}</span><b>${vnd(t.total)}</b></div>${btn}`;
+}
+// khối chọn cách thanh toán trong form đặt hàng (chỉ hiện khi đã bật chuyển khoản)
+function payOptHtml(tt){
+  if (!CK_ON) return '';
+  const o = (v, h, s) => `<label class="po${tt === v ? ' on' : ''}"><input type="radio" name="tt" value="${v}"${tt === v ? ' checked' : ''}><span><b>${h}</b><small>${s}</small></span></label>`;
+  return `<h3>Phương thức thanh toán</h3><div class="po-list">` +
+    o('cod', 'Thanh toán khi nhận hàng (COD)', 'Kiểm tra hàng rồi trả tiền cho shipper') +
+    o('ck', `Chuyển khoản trước${CK_GIAM ? ` <span class="po-tag">Giảm ${vnd(CK_GIAM)}</span>` : ''}`, 'Quét mã QR sau khi đặt · shop tự xác nhận khi nhận tiền') + '</div>';
 }
 function renderCart(){
   const t = totals(), body = $('cBody'), sum = $('cSum');
@@ -1153,9 +1197,16 @@ function renderCart(){
         <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><select name="province" id="sProv" required aria-label="Tỉnh / Thành phố"><option value="">Tỉnh / Thành phố</option></select><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
         <div class="fld" id="fA"><input name="address" placeholder="Số nhà, tên đường / thôn, xóm" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập số nhà, tên đường / thôn, xóm</div></div>
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
+        ${payOptHtml(d.tt === 'ck' ? 'ck' : 'cod')}
       </form>
       <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><div class="ctl"><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>${editing && cart.length < 2 ? '' : `<button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button>`}</div></div></div>`; }).join('')}</div>`;
-    sum.innerHTML = sumHtml(t, `<button class="btn" id="placeOrder">${editing ? 'Cập nhật đơn' : 'Xác nhận đặt hàng'} · ${vnd(t.total)}</button>`);
+    const coSum = () => { const t2 = totals();
+      sum.innerHTML = sumHtml(t2, `<button class="btn" id="placeOrder">${editing ? 'Cập nhật đơn' : 'Xác nhận đặt hàng'} · ${vnd(t2.total)}</button>`);
+      $('placeOrder').onclick = placeOrder; if (editing) editTick(); };
+    coSum();
+    // đổi cách thanh toán → tính lại tổng tiền (không vẽ lại cả form)
+    body.querySelectorAll('input[name="tt"]').forEach(r => r.onchange = () => {
+      body.querySelectorAll('.po').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); saveForm(); coSum(); });
     if (editing) { editTick(); ordTick = setInterval(editTick, 1000);
       body.insertAdjacentHTML('beforeend', '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>');
       $('edAdd').onclick = () => { saveForm(); closeCart(); }; }
@@ -1208,7 +1259,7 @@ function fillAddr(d){
 }
 function readForm(){
   const f = Object.fromEntries(new FormData($('coForm')));
-  return {full_name: (f.full_name||'').trim(), phone_number: (f.phone_number||'').replace(/[\s.\-]/g,''), address: [(f.address||'').trim(), f.ward, f.province].filter(Boolean).join(', '), note: (f.note||'').trim()};
+  return {full_name: (f.full_name||'').trim(), phone_number: (f.phone_number||'').replace(/[\s.\-]/g,''), address: [(f.address||'').trim(), f.ward, f.province].filter(Boolean).join(', '), note: (f.note||'').trim(), tt: payTT()};
 }
 function payload(f){
   return Object.assign({}, f, {
@@ -1275,7 +1326,8 @@ async function placeOrder(){
     try {
       const r = await post('/dat-hang', body); orderId = r.order_id;
       rec = {id: orderId, at: Date.now(), ts: r.ts, sua: r.sua, items: JSON.parse(JSON.stringify(cart)),
-        form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship};
+        form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship,
+        tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null};
       saveOrders([rec].concat(loadOrders()));
     }
     catch (e) {
@@ -1289,17 +1341,68 @@ async function placeOrder(){
   const head = `Khách: ${B(f.full_name)}\nSĐT: ${B(f.phone_number)}\nĐịa chỉ: ${B(f.address)}${f.note ? '\nGhi chú: ' + B(f.note) : ''}\n\n`;
   const txt = '' +
     cart.map(i => { const {p, v, total} = lineInfo(i); return `• ${lineName(p, v)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(total)}`; }).join('\n') +
-    `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}\nTổng (COD): ${vnd(t.total)}`;
+    `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}` +
+    (rec && rec.ck ? `\nGiảm chuyển khoản trước: -${vnd(rec.ck.giam || 0)}\nCần chuyển khoản: ${vnd(rec.total)}` : `\nTổng (COD): ${vnd(rec ? rec.total : t.total)}`);
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
-  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}Shop sẽ gọi xác nhận trong thời gian sớm nhất.</p><pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}${rec && rec.sua ? '<button class="btn ghost" style="margin-top:6px" id="editNow">Sửa đơn (trong 5 phút)</button>' : ''}<button class="btn" style="margin-top:10px" id="again">Tiếp tục mua sắm</button></div>`;
+  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}${rec && rec.ck ? 'Bạn chuyển khoản theo mã QR bên dưới, shop tự xác nhận khi nhận được tiền.' : 'Shop sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>${rec && rec.ck ? payBox(rec) : ''}<pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}${rec && rec.sua ? '<button class="btn ghost" style="margin-top:6px" id="editNow">Sửa đơn (trong 5 phút)</button>' : ''}<button class="btn" style="margin-top:10px" id="again">Tiếp tục mua sắm</button></div>`;
   $('cSum').style.display = 'none';
-  cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, null); lastDraft = ''; ordering = false;
+  // giữ lựa chọn cách thanh toán cho lần sau, xoá phần thông tin còn lại
+  const keepTT = t.tt; cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, CK_ON ? JSON.stringify({tt: keepTT}) : null); lastDraft = ''; ordering = false;
   $('again').onclick = closeCart;
+  if (rec && rec.ck) payWatch($('cBody'));
   if ($('editNow')) $('editNow').onclick = () => {
     try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {}   // lùi từ màn sửa → về danh sách đơn
     view = 'orders'; startEdit(rec.id);
   };
+}
+
+/* ===== CHUYỂN KHOẢN: mã QR + tự báo khi shop nhận tiền ===== */
+function payBox(o){
+  if (o.paid) return `<div class="pbox paid" data-pst="${esc(o.id)}"><b>✅ Shop đã nhận chuyển khoản ${vnd(o.paid)}</b><small>Đơn sẽ được gửi đi sớm, bạn không cần trả tiền khi nhận hàng.</small></div>`;
+  const nd = o.ck.noi_dung, tien = o.ck.so_tien;
+  const cp = (v, label) => `<button type="button" class="pb-cp" data-copy="${esc(v)}">${label}</button>`;
+  return `<div class="pbox" data-pst="${esc(o.id)}">
+    <img class="pb-qr" src="${qrUrl(tien, nd)}" alt="Mã QR chuyển khoản" loading="lazy">
+    <div class="pb-rows">
+      <div><span>Ngân hàng</span><b>${esc(CK.ngan_hang)}</b></div>
+      <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Chép')}</div>
+      ${CK.chu_tk ? `<div><span>Chủ tài khoản</span><b>${esc(CK.chu_tk)}</b></div>` : ''}
+      <div><span>Số tiền</span><b class="pb-money">${vnd(tien)}</b>${cp(tien, 'Chép')}</div>
+      <div><span>Nội dung</span><b>${esc(nd)}</b>${cp(nd, 'Chép')}</div>
+    </div>
+    <div class="pb-st"><i class="pb-dot"></i>Đang chờ shop nhận tiền… (tự cập nhật)</div>
+    <small class="pb-tip">Mở app ngân hàng → Quét QR. Chuyển tay thì ghi đúng nội dung <b>${esc(nd)}</b> để shop xác nhận tự động.</small>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pb-cp'); if (!b) return;
+  const v = b.dataset.copy, done = () => { b.textContent = 'Đã chép'; setTimeout(() => b.textContent = 'Chép', 1500); };
+  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} t.remove(); });
+});
+// hỏi Worker mỗi 5 giây các đơn chuyển khoản chưa nhận tiền đang hiện trong khung (dừng khi khung đóng / đã nhận hết)
+let payTimer = 0;
+function payWatch(box){
+  clearInterval(payTimer);
+  const tick = async () => {
+    const els = [...box.querySelectorAll('.pbox[data-pst]:not(.paid)')];
+    if (!els.length || !document.body.contains(box) || !$('cart').classList.contains('on')) return clearInterval(payTimer);
+    for (const el of els) {
+      const o = loadOrders().find(x => x.id === el.dataset.pst); if (!o || !o.sua) continue;
+      try {
+        const r = await fetch(`${WORKER_URL.replace(/\/$/, '')}/tt?id=${encodeURIComponent(o.id)}&ts=${o.ts}&sua=${encodeURIComponent(o.sua)}`).then(x => x.json());
+        if (!r.ok || r.tt !== 'ck') continue;
+        if (r.trang_thai === 'da_nhan') {
+          saveOrders(loadOrders().map(x => x.id === o.id ? Object.assign(x, {paid: r.da}) : x));
+          el.outerHTML = payBox(Object.assign({}, o, {paid: r.da})); toast('✓', 'Shop đã nhận chuyển khoản đơn #' + o.id);
+          box.querySelectorAll(`[data-edit="${o.id}"]`).forEach(b => b.remove());
+        } else if (r.trang_thai === 'thieu') {
+          el.querySelector('.pb-st').innerHTML = `⚠ Shop mới nhận ${vnd(r.da)} / ${vnd(r.can)}. Bạn chuyển thêm <b>${vnd(r.can - r.da)}</b> (cùng nội dung) hoặc nhắn tin cho shop nhé.`;
+        }
+      } catch (e) {}
+    }
+  };
+  tick(); payTimer = setInterval(tick, 5000);
 }
 
 /* ===== ĐƠN ĐÃ ĐẶT (lưu trên máy khách) + SỬA ĐƠN TRONG 5 PHÚT ===== */
@@ -1320,12 +1423,13 @@ function ordLine(i){
 // (đơn lưu trước khi có sub/off/ship thì tính lại từ danh sách món)
 function ordPay(o){
   let p = o.sub != null ? {sub: o.sub, off: o.off || 0, ship: o.ship || 0, count: o.count} : null;
-  if (!p) try { const t = totals(o.items || []); p = {sub: t.sub, off: t.combo.off, ship: t.ship, count: t.count}; } catch (e) {}
-  const total = `<div class="tot"><span>Tổng thanh toán (COD)</span><b>${vnd(o.total || 0)}</b></div>`;
+  if (!p) try { const t = totals(o.items || [], 'cod'); p = {sub: t.sub, off: t.combo.off, ship: t.ship, count: t.count}; } catch (e) {}
+  const total = `<div class="tot"><span>${o.ck ? (o.paid ? 'Đã chuyển khoản' : 'Cần chuyển khoản') : 'Tổng thanh toán (COD)'}</span><b>${vnd(o.total || 0)}</b></div>`;
   if (!p) return total;
   return `<div class="pay"><div class="ln"><span>Tạm tính (${p.count || 0} sản phẩm)</span><span>${vnd(p.sub)}</span></div>
       ${p.off ? `<div class="ln"><span>Giảm giá</span><span class="free">-${vnd(p.off)}</span></div>` : ''}
-      <div class="ln"><span>Phí vận chuyển</span><span>${p.ship ? vnd(p.ship) : '<span class="free">Miễn phí</span>'}</span></div></div>${total}`;
+      <div class="ln"><span>Phí vận chuyển</span><span>${p.ship ? vnd(p.ship) : '<span class="free">Miễn phí</span>'}</span></div>
+      ${o.ck && o.ck.giam ? `<div class="ln"><span>Giảm chuyển khoản trước</span><span class="free">-${vnd(o.ck.giam)}</span></div>` : ''}</div>${total}`;
 }
 function renderOrders(){
   const list = loadOrders(), body = $('cBody'), sum = $('cSum');
@@ -1341,9 +1445,11 @@ function renderOrders(){
       <div class="mini ord-items">${(o.items || []).map(ordLine).join('')}</div>
       ${ordPay(o)}
       <div class="meta"><div><span>Tên:</span> <b>${esc((o.form && o.form.full_name) || '')}</b></div><div><span>SĐT:</span> <b>${esc((o.form && o.form.phone_number) || '')}</b></div><div><span>Địa chỉ:</span> <b>${esc(o.address || '')}</b></div></div>
-      ${editLeft(o) > 0 ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
+      ${o.ck ? payBox(o) : ''}
+      ${editLeft(o) > 0 && !o.paid ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
     </div>`).join('') + '<p style="color:var(--muted);font-size:12px;text-align:center;padding:6px 16px 14px">Đơn được lưu trên máy này. Cần hỗ trợ đơn cũ, bạn nhắn tin cho shop nhé.</p>';
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
+  if (list.some(o => o.ck && !o.paid)) payWatch(body);
   if (list.some(o => editLeft(o) > 0)) ordTick = setInterval(() => {
     let gone = false;
     loadOrders().forEach(o => { const el = body.querySelector(`[data-left="${o.id}"]`); if (!el) return; if (editLeft(o) > 0) el.textContent = mmss(editLeft(o)); else gone = true; });
@@ -1355,6 +1461,7 @@ function startEdit(id){
   if (editing) exitEdit();
   const o = loadOrders().find(x => x.id === id);
   if (!o || editLeft(o) <= 0) { toast('!', 'Đã quá 5 phút, không sửa được đơn'); renderCart(); return; }
+  if (o.paid) { toast('!', 'Đơn đã thanh toán, nhắn shop để sửa'); renderCart(); return; }
   savedCart = cart; cart = JSON.parse(JSON.stringify(o.items || []));
   editing = {id: o.id, at: o.at, ts: o.ts, sua: o.sua, form: Object.assign({}, o.form)};
   view = 'checkout'; renderCart(); $('cBody').scrollTop = 0; pushV('checkout'); edPill(); renderBadge();
@@ -1383,8 +1490,9 @@ async function submitEdit(f, t, body, btn){
   if (editLeft(editing) <= 0) return editTick();
   ordering = true; btn.disabled = true; btn.textContent = 'Đang cập nhật đơn…';
   const old = $('ordErr'); if (old) old.remove();
+  let r = {};
   try {
-    await post('/sua-don', Object.assign(body, {order_id: editing.id, ts: editing.ts, sua: editing.sua}));
+    r = await post('/sua-don', Object.assign(body, {order_id: editing.id, ts: editing.ts, sua: editing.sua}));
   } catch (e) {
     ordering = false; btn.disabled = false; btn.textContent = `Cập nhật đơn · ${vnd(t.total)}`;
     $('cBody').insertAdjacentHTML('beforeend', `<div class="err-box" id="ordErr">Chưa cập nhật được đơn: ${esc(e.message)}${MSG_BTN}</div>`);
@@ -1393,7 +1501,8 @@ async function submitEdit(f, t, body, btn){
   }
   ordering = false;
   const id = editing.id, form = Object.fromEntries(new FormData($('coForm')));
-  saveOrders(loadOrders().map(o => o.id === id ? Object.assign(o, {items: JSON.parse(JSON.stringify(cart)), form, address: f.address, total: t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship, edited: Date.now()}) : o));
+  saveOrders(loadOrders().map(o => o.id === id ? Object.assign(o, {items: JSON.parse(JSON.stringify(cart)), form, address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship, edited: Date.now(),
+    tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null}) : o));
   exitEdit();
   view = 'orders'; renderCart();
   try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {}

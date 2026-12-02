@@ -20,6 +20,7 @@
  *   RATE_ORDERS      (Text, tuỳ chọn) số đơn thật tối đa mỗi IP mỗi giờ, mặc định 10
  *   RATE_SESSIONS    (Text, tuỳ chọn) số khách điền dở (phiên) tối đa mỗi IP mỗi giờ, mặc định 10
  *   EDIT_SECRET      (Secret, tuỳ chọn) khoá ký "mã sửa đơn"; chưa cài thì dùng PANCAKE_API_KEY
+ *   SEPAY_KEY        (Secret, tuỳ chọn) API key đặt trong webhook SePay (kiểu xác thực "API Key") → bật xác nhận chuyển khoản tự động
  *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
  *
@@ -33,6 +34,11 @@
  *   POST /sua-don (trong 5 phút sau khi đặt, đơn còn trạng thái Mới): khách sửa thông tin + sản phẩm → cập nhật đúng đơn đó,
  *   tính lại tiền theo bảng giá; đọc lại đơn để kiểm tra, sản phẩm không khớp thì ghi cảnh báo vào ghi chú cho nhân viên.
  *   GET /kho?sp=TT033,TT018-Q: mẫu mã đang bán (màu/size/variation_id) cho landing – chỉ mã có trong bảng giá.
+ *   CHUYỂN KHOẢN TRƯỚC (bật/tắt + số TK + mức giảm ở khối <script id="thanh-toan"> của landing):
+ *   khách chọn "Chuyển khoản trước" → đơn được giảm (cột Khuyến mãi), ghi chú "CHỜ CHUYỂN KHOẢN", landing hiện mã VietQR
+ *   nội dung "TTD<mã đơn>". POST /sepay (webhook SePay, header "Authorization: Apikey <SEPAY_KEY>"): tiền vào có "TTD<mã>"
+ *   → cộng vào đơn, đủ tiền thì ghi "ĐÃ NHẬN CHUYỂN KHOẢN" lên đầu ghi chú + ô Trả trước (prepaid) của đơn POS.
+ *   GET /tt?id=&ts=&sua=: landing hỏi đơn đã nhận tiền chưa (cần "mã sửa" của máy đã đặt).
  *   Trang tra cứu (cần ?key=<ADMIN_TOKEN>):
  *   GET /kiem-tra?key=…: kiểm tra API key, SHOP_ID, D1, bảng giá.
  *   GET /san-pham?tim=TT033&key=…: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
@@ -71,6 +77,8 @@ export default {
 
     try {
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
+      if (url.pathname === '/sepay' && req.method === 'POST') { const { status, ...r } = await sepayHook(env, req); return reply(r, status || 200); }
+      if (url.pathname === '/tt' && req.method === 'GET') return reply(await payStatus(env, url.searchParams));
       if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
         if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
@@ -99,6 +107,7 @@ export default {
       if (url.pathname === '/nhap') {
         if (!(await allow(env, ip, 'phien', d.sid, limit(env.RATE_SESSIONS))))
           return reply({ ok: true, luu: false });                       // quá giới hạn: lặng lẽ bỏ qua nháp
+        if (d.ck) { d.total += d.ck; d.ck = 0; d.tt = 'cod'; }           // đơn nháp: chưa chuyển khoản → giá COD
         return reply(await saveDraft(env, d));
       }
       if (!d.name || d.name.length < 2 || !d.address || d.address.length < 5 || !d.items.length)
@@ -137,7 +146,7 @@ function clean(b) {
   return {
     name: str(b.full_name, 80), phone, address: str(b.address, 300), note: str(b.note, 500),
     sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), src: str(b.src, 20).replace(/[^A-Za-z0-9_-]/g, '').toUpperCase(),
-    items, sub: 0, ship: 0, total: 0
+    items, sub: 0, ship: 0, total: 0, tt: b.tt === 'ck' ? 'ck' : 'cod', ck: 0
   };
 }
 function totalsOf(d, cat) {
@@ -163,7 +172,11 @@ function totalsOf(d, cat) {
 }
 
 /* ---------- Bảng giá: đọc từ khối <script id="san-pham"> của landing (nguồn duy nhất, chủ shop sửa trên GitHub) ---------- */
-let catalogCache = null;
+let catalogCache = null, payCache = null;
+// chuyển khoản trước đang bật? (bật + đủ ngân hàng, số TK); trả mức giảm (đồng)
+const ckOn = () => !!(payCache && payCache.bat && payCache.ngan_hang && payCache.so_tk);
+const ckGiam = () => Math.max(0, Math.min(200000, parseInt(payCache && payCache.giam, 10) || 0));
+const ckCode = id => 'TTD' + id;                                      // nội dung chuyển khoản của đơn
 async function catalog(env) {
   if (catalogCache && Date.now() - catalogCache.at < 5 * 60000) return catalogCache.data;
   try {
@@ -171,7 +184,13 @@ async function catalog(env) {
     const html = await r.text();
     const m = r.ok && html.match(/<script[^>]*id=["']san-pham["'][^>]*>([\s\S]*?)<\/script>/i);
     const data = m && JSON.parse(m[1]);
-    if (data && typeof data === 'object' && Object.keys(data).length) { catalogCache = { at: Date.now(), data }; return data; }
+    if (data && typeof data === 'object' && Object.keys(data).length) {
+      // cấu hình chuyển khoản (khối <script id="thanh-toan">); lỗi/thiếu → tắt chuyển khoản
+      let pay = null;
+      try { const t = html.match(/<script[^>]*id=["']thanh-toan["'][^>]*>([\s\S]*?)<\/script>/i); pay = t && JSON.parse(t[1]); } catch (e) {}
+      payCache = pay && typeof pay === 'object' ? pay : null;
+      catalogCache = { at: Date.now(), data }; return data;
+    }
   } catch (e) {}
   return catalogCache ? catalogCache.data : null;                   // lỗi mạng: dùng bản cũ nếu có
 }
@@ -179,7 +198,7 @@ async function catalog(env) {
 async function applyCatalog(env, d) {
   const cat = await catalog(env);
   if (!cat) {                                                         // không đọc được bảng giá: vẫn nhận đơn nhưng đánh dấu
-    d.unverified = true;
+    d.unverified = true; d.tt = 'cod';
     d.items.forEach(i => { i.parts = []; i.product = i.product || i.code; });
     totalsOf(d);
     return '';
@@ -189,11 +208,15 @@ async function applyCatalog(env, d) {
     if (!v) return 'Sản phẩm ' + i.code + ' không còn bán. Bạn tải lại trang giúp shop nhé';
     i.product = str(p.name, 120); i.variant = str(v.n, 80);
     i.price = Math.max(0, parseInt(v.p, 10) || 0); i.free = !!v.free;
-    i.pos = (p.pos && p.pos[i.varId] || []).map(x => String(x).toUpperCase());
+    // màu là mã SP POS riêng: "pos": {"set|XANH": [...], "set|NÂU": [...]}
+    i.pos = (p.pos && (p.pos[i.varId + '|' + i.color] || p.pos[i.varId]) || []).map(x => String(x).toUpperCase());
     if (i.parts.length !== i.pos.length) i.parts = [];                // phải đủ đúng số món đã nối
   }
   if (d.src && !cat[d.src]) d.src = '';                               // nguồn đơn chỉ theo mã có thật
   totalsOf(d, cat);
+  // chuyển khoản trước: giảm theo cấu hình landing (tắt thì coi như COD)
+  if (d.tt === 'ck' && ckOn() && d.items.length) { d.ck = Math.min(ckGiam(), d.total); d.total -= d.ck; }
+  else { d.tt = 'cod'; d.ck = 0; }
   return '';
 }
 
@@ -223,8 +246,12 @@ function cartText(d) {
   if (!d.items.length) return '(chưa chọn sản phẩm)';
   return d.items.map(i => `• ${lineName(i)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(i.price * i.qty)}` +
     ` (Mã SP: ${i.skus && i.skus.length ? i.skus.join(' + ') : i.code})`).join('\n') +
-    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giảm giá: -${vnd(d.combo)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · Tổng COD: ${vnd(d.total)}`;
+    `\nTạm tính: ${vnd(d.sub)}${d.combo ? ` · Giảm giá: -${vnd(d.combo)}` : ''}${d.ck ? ` · Giảm CK trước: -${vnd(d.ck)}` : ''} · Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'} · ` +
+    (d.tt === 'ck' ? `Cần chuyển khoản: ${vnd(d.total)}` : `Tổng COD: ${vnd(d.total)}`);
 }
+// dòng đầu ghi chú cho đơn chọn chuyển khoản (lúc đặt / sửa); khi nhận tiền Worker ghi thêm dòng "ĐÃ NHẬN" lên trên
+const ckHead = d => d.tt === 'ck' ? `💳 KHÁCH CHỌN CHUYỂN KHOẢN TRƯỚC (đã giảm ${vnd(d.ck)}) – nội dung CK: ${ckCode('<mã đơn>')} – ` +
+  `CHƯA NHẬN TIỀN thì chưa gửi hàng (có tiền Worker tự ghi "ĐÃ NHẬN" lên đầu ghi chú)\n` : '';
 
 /* ---------- gọi Pancake POS ---------- */
 async function pos(env, method, path, body) {
@@ -285,7 +312,7 @@ async function orderBody(env, d, abandoned, note) {
     note: typeof note === 'function' ? note(d) : note             // ghi chú tạo sau khi đã có mã mẫu mã POS
   };
   // Chỉ gửi items khi mọi món đều nối được sang mẫu mã Pancake, tránh đơn thiếu món (thiếu thì chỉ ghi chú).
-  discount += d.combo || 0;                                           // giảm giá set áo + váy mua lẻ
+  discount += (d.combo || 0) + (d.ck || 0);                           // giảm giá set áo + váy mua lẻ + giảm chuyển khoản trước
   // Giảm giá đặt ở ô "Giảm giá" của đơn – xem createOrder()
   if (allOk && items.length) {
     body.items = items.map(({ _price, ...it }) => it);
@@ -445,6 +472,9 @@ async function db(env) {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS drafts (sid TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL, state TEXT NOT NULL, pancake_id TEXT)').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS hits (ip TEXT NOT NULL, kind TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)').run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip, kind, at)').run();
+    // đơn chọn chuyển khoản: need = số cần chuyển, paid = đã nhận; synced = 0 → chưa ghi được lên POS (lịch mỗi phút thử lại)
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ck (id TEXT PRIMARY KEY, need INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 1, last TEXT)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ck_tx (tx TEXT PRIMARY KEY, order_id TEXT, amount INTEGER, at INTEGER, content TEXT)').run();
     tableReady = true;
   }
   return env.DB;
@@ -487,6 +517,10 @@ async function createDueDrafts(env) {
   // dọn: đơn nháp đã tạo quá 30 ngày
   await DB.prepare("DELETE FROM drafts WHERE state = 'created' AND updated_at < ?").bind(now - 30 * 86400000).run();
   await DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - 2 * 3600000).run();
+  // tiền đã vào nhưng chưa ghi được lên POS (POS lỗi lúc webhook) → thử lại
+  const unsynced = await DB.prepare('SELECT id FROM ck WHERE synced = 0 LIMIT 5').all();
+  for (const r of unsynced.results || []) await syncPaid(env, r.id).catch(() => {});
+  await DB.prepare('DELETE FROM ck WHERE at < ?').bind(now - 60 * 86400000).run();
 }
 
 async function placeOrder(env, d) {
@@ -494,10 +528,66 @@ async function placeOrder(env, d) {
   // Xoá phần chờ của khách: chưa quá hạn thì sẽ KHÔNG có đơn nháp; đã có đơn nháp thì giữ nguyên đơn đó.
   const DB = await db(env);
   if (DB && d.sid) await DB.prepare('DELETE FROM drafts WHERE sid = ?').bind(d.sid).run();
-  const note = () => `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+  const note = () => `${ckHead(d)}${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const o = await createOrder(env, await orderBody(env, d, false, note));
   const ts = Date.now();
-  return { ok: true, order_id: String(o.id), total: d.total, ts, sua: await signEdit(env, o.id, ts) };
+  if (d.tt === 'ck' && DB) await DB.prepare("INSERT OR REPLACE INTO ck (id, need, paid, state, at, synced) VALUES (?, ?, 0, 'cho', ?, 1)").bind(String(o.id), d.total, ts).run();
+  return { ok: true, order_id: String(o.id), total: d.total, ts, sua: await signEdit(env, o.id, ts), ...ckInfo(d, o.id) };
+}
+// thông tin để landing hiện mã QR (chỉ đơn chọn chuyển khoản)
+const ckInfo = (d, id) => d.tt === 'ck' ? { tt: 'ck', ck: { noi_dung: ckCode(id), so_tien: d.total, giam: d.ck } } : { tt: 'cod' };
+
+/* ---------- Chuyển khoản: webhook SePay + landing hỏi trạng thái ---------- */
+// SePay gửi mỗi giao dịch: {id, transferType: 'in'|'out', transferAmount, content, code, referenceCode, transactionDate, …}
+async function sepayHook(env, req) {
+  if (!env.SEPAY_KEY) return { success: false, error: 'Chưa cài SEPAY_KEY', status: 403 };
+  const auth = (req.headers.get('Authorization') || '').replace(/^\s*apikey\s+/i, '');
+  if (!sameText(auth, env.SEPAY_KEY)) return { success: false, error: 'Sai API key', status: 401 };
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b !== 'object') return { success: false, error: 'Dữ liệu không hợp lệ', status: 400 };
+  const amount = Math.max(0, parseInt(b.transferAmount, 10) || 0);
+  if (b.transferType !== 'in' || !amount) return { success: true, bo_qua: 'không phải tiền vào' };
+  const DB = await db(env);
+  if (!DB) return { success: false, error: 'Chưa nối D1', status: 500 };
+  const text = [b.code, b.content, b.description].filter(Boolean).join(' ');
+  const m = text.match(/TTD[\s.\-_]*(\d{3,12})/i), id = m ? m[1] : null;
+  const tx = str(b.id || b.referenceCode || '', 60) || crypto.randomUUID();
+  // mỗi giao dịch chỉ tính 1 lần (SePay có thể gửi lại)
+  const ins = await DB.prepare('INSERT OR IGNORE INTO ck_tx (tx, order_id, amount, at, content) VALUES (?, ?, ?, ?, ?)').bind(tx, id, amount, Date.now(), str(text, 300)).run();
+  if (!ins.meta || ins.meta.changes !== 1) return { success: true, bo_qua: 'giao dịch đã nhận' };
+  const row = id && await DB.prepare('SELECT id FROM ck WHERE id = ?').bind(id).first();
+  if (!row) return { success: true, bo_qua: 'không khớp đơn chuyển khoản nào' };   // nhân viên tự đối chiếu trên SePay
+  await DB.prepare(`UPDATE ck SET paid = paid + ?, synced = 0, last = ?,
+      state = CASE WHEN paid + ? >= need THEN 'da_nhan' ELSE 'thieu' END WHERE id = ?`).bind(amount, str(b.transactionDate || '', 30), amount, id).run();
+  await syncPaid(env, id).catch(() => {});                              // lỗi POS → lịch mỗi phút thử lại
+  return { success: true, don: id };
+}
+// ghi tiền đã nhận lên đơn POS: dòng đầu ghi chú + ô Trả trước (prepaid)
+async function syncPaid(env, id) {
+  const DB = await db(env);
+  const r = await DB.prepare('SELECT * FROM ck WHERE id = ?').bind(id).first();
+  if (!r || r.synced) return;
+  const o = await pos(env, 'GET', `/orders/${id}`);
+  let prepaidOk = false;
+  try {
+    await pos(env, 'PUT', `/orders/${id}`, { prepaid: r.paid });
+    prepaidOk = Number((await pos(env, 'GET', `/orders/${id}`)).prepaid) === r.paid;
+  } catch (e) {}
+  const head = (r.paid >= r.need
+    ? `✅ ĐÃ NHẬN CHUYỂN KHOẢN ${vnd(r.paid)} lúc ${vnTime(Date.now())}${r.paid > r.need ? ` (khách chuyển THỪA ${vnd(r.paid - r.need)})` : ''} – thu COD 0đ`
+    : `⚠ KHÁCH MỚI CHUYỂN ${vnd(r.paid)} / cần ${vnd(r.need)} (THIẾU ${vnd(r.need - r.paid)}) – nhân viên liên hệ khách`) +
+    (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Trả trước, nhân viên điền tay') + '\n';
+  const old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');   // bỏ dòng báo tiền cũ
+  await pos(env, 'PUT', `/orders/${id}`, { note: head + old });
+  await DB.prepare('UPDATE ck SET synced = 1 WHERE id = ? AND paid = ?').bind(id, r.paid).run();
+}
+// GET /tt?id=&ts=&sua=: chỉ máy đã đặt đơn (có "mã sửa") mới xem được
+async function payStatus(env, q) {
+  const id = String(q.get('id') || ''), ts = Number(q.get('ts')) || 0, sig = String(q.get('sua') || '');
+  if (!/^\d{1,12}$/.test(id) || !ts || !sig || !sameText(sig, await signEdit(env, id, ts))) return { ok: false, error: 'Không xem được đơn này' };
+  const DB = await db(env);
+  const r = DB && await DB.prepare('SELECT need, paid, state FROM ck WHERE id = ?').bind(id).first();
+  return r ? { ok: true, tt: 'ck', trang_thai: r.state, can: r.need, da: r.paid } : { ok: true, tt: 'cod' };
 }
 
 /* ---------- Sửa đơn trong 5 phút sau khi đặt ---------- */
@@ -519,9 +609,13 @@ async function editOrder(env, d, raw) {
   const old = await pos(env, 'GET', `/orders/${id}`);
   if (![0, 17].includes(Number(old.status)))                          // nhân viên đã xác nhận / xử lý → không cho khách tự sửa
     return { ok: false, het_han: true, error: 'Shop đã xác nhận đơn rồi. Bạn nhắn tin cho shop để sửa đơn nhé' };
+  const DB = await db(env);
+  const ck = DB && await DB.prepare('SELECT paid FROM ck WHERE id = ?').bind(id).first();
+  if (ck && ck.paid > 0)                                              // đã có tiền chuyển vào → không cho tự sửa (lệch số tiền)
+    return { ok: false, het_han: true, error: 'Đơn đã nhận chuyển khoản. Bạn nhắn tin cho shop để sửa đơn nhé' };
 
   const note = () => `✏ KHÁCH ĐÃ SỬA ĐƠN lúc ${vnTime(Date.now())} (thông tin + sản phẩm bên dưới là bản mới nhất)\n` +
-    `${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
+    `${ckHead(d)}${WARN(d)}${cartText(d)}${d.note ? '\nKhách ghi chú: ' + d.note : ''}${d.page ? '\nTừ trang: ' + d.page : ''}`;
   const body = await orderBody(env, d, false, note);
   ['is_abandoned_order', 'status', 'order_sources', 'account', 'account_name', 'tags', 'is_webcake_abandoned_cart'].forEach(k => delete body[k]);
   if (!body.items) return { ok: false, error: 'Chưa sửa được sản phẩm (shop chưa nối mẫu mã). Bạn nhắn tin cho shop giúp nhé' };
@@ -538,7 +632,13 @@ async function editOrder(env, d, raw) {
   if (!itemsOk) {
     await pos(env, 'PUT', `/orders/${id}`, { note: '⚠ KHÁCH SỬA ĐƠN NHƯNG SẢN PHẨM TRONG ĐƠN CHƯA KHỚP – nhân viên sửa lại theo danh sách dưới\n' + note() }).catch(() => {});
   }
-  return { ok: true, order_id: id, total: d.total, kiem_tra: itemsOk ? 'khop' : 'nhan_vien_xem_lai' };
+  // đổi cách thanh toán / số tiền: cập nhật số cần chuyển (COD thì bỏ)
+  if (DB) {
+    if (d.tt === 'ck') await DB.prepare(`INSERT INTO ck (id, need, paid, state, at, synced) VALUES (?, ?, 0, 'cho', ?, 1)
+      ON CONFLICT(id) DO UPDATE SET need = excluded.need WHERE ck.paid = 0`).bind(id, d.total, ts).run();
+    else await DB.prepare('DELETE FROM ck WHERE id = ? AND paid = 0').bind(id).run();
+  }
+  return { ok: true, order_id: id, total: d.total, kiem_tra: itemsOk ? 'khop' : 'nhan_vien_xem_lai', ...ckInfo(d, id) };
 }
 
 async function check(env) {
