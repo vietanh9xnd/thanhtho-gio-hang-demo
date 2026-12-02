@@ -620,7 +620,7 @@ async function receipt(env, raw, host) {
   // chưa thấy tiền: báo nhân viên trên POS (tiền về sau mà đúng số tiền → webhook tự ghép)
   try {
     const o = await pos(env, 'GET', `/orders/${id}`);
-    const link = `https://${host}/bien-lai?id=${id}&s=${await signText(env, 'bl|' + id)}`;
+    const link = await receiptLink(env, id, host);
     const line = `📎 KHÁCH GỬI BIÊN LAI lúc ${vnTime(Date.now())} (khách báo đã chuyển ${vnd(tien)}) – chưa thấy tiền khớp, nhân viên kiểm tra: ${link}\n`;
     await pos(env, 'PUT', `/orders/${id}`, { note: line + String(o.note || '').replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '') });
   } catch (e) {}
@@ -641,6 +641,9 @@ async function receiptPage(env, q) {
   return page(`<h2>Biên lai đơn #${id}</h2><p>Khách báo đã chuyển <b>${vnd(p.tien)}</b> lúc ${vnTime(p.at)} · Đơn cần ${vnd(p.need || 0)}, Worker đã nhận ${vnd(p.paid || 0)} (${e(p.state)})</p>
 <img src="${p.img}" alt="Biên lai"><h3>Tiền vào chưa khớp đơn nào (3 ngày)</h3>${unmatched.length ? '<ul>' + unmatched.map(t => `<li>${vnd(t.amount)} · ${vnTime(t.at)} · ${e(t.content)}</li>`).join('') + '</ul>' : '<p>Không có</p>'}`);
 }
+// link xem ảnh biên lai (ký sẵn) để ghi vào ghi chú POS
+const WORKER_HOST = 'thanhtho-don.dangvietanh1801.workers.dev';
+const receiptLink = async (env, id, host) => `https://${host || WORKER_HOST}/bien-lai?id=${id}&s=${await signText(env, 'bl|' + id)}`;
 async function signText(env, text) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.EDIT_SECRET || env.PANCAKE_API_KEY || '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
@@ -661,7 +664,7 @@ async function syncPaid(env, id) {
   const head = (r.paid >= r.need
     ? `✅ ĐÃ NHẬN CHUYỂN KHOẢN ${vnd(r.paid)} lúc ${vnTime(Date.now())}${r.paid > r.need ? ` (khách chuyển THỪA ${vnd(r.paid - r.need)})` : ''} – thu COD 0đ`
     : `⚠ KHÁCH MỚI CHUYỂN ${vnd(r.paid)} / cần ${vnd(r.need)} (THIẾU ${vnd(r.need - r.paid)}) – nhân viên liên hệ khách`) +
-    (r.ghep === 'bien_lai' ? ' – ⚠ TỰ GHÉP THEO BIÊN LAI (khách ghi sai nội dung), nhân viên đối chiếu' : '') +
+    (r.ghep === 'bien_lai' ? ` – ⚠ TỰ GHÉP THEO BIÊN LAI (khách ghi sai nội dung), nhân viên đối chiếu ảnh: ${await receiptLink(env, id)}` : '') +
     (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Tiền chuyển khoản, nhân viên điền tay') + '\n';
   // bỏ dòng báo tiền cũ (và dòng "khách gửi biên lai" khi đã nhận đủ)
   let old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');
