@@ -1368,7 +1368,7 @@ function payBox(o){
       <div><span>Ngân hàng</span><b>${esc(CK.ngan_hang)}</b></div>
       <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Chép')}</div>
       ${CK.chu_tk ? `<div><span>Chủ tài khoản</span><b>${esc(CK.chu_tk)}</b></div>` : ''}
-      <div><span>Số tiền</span><b class="pb-money">${vnd(tien)}</b>${cp(tien, 'Chép')}</div>
+      <div class="pb-amt"><span>Số tiền</span><b class="pb-money">${vnd(tien)}</b>${cp(tien, 'Chép')}</div>
       <div><span>Nội dung</span><b>${esc(nd)}</b>${cp(nd, 'Chép')}</div>
     </div>
     <div class="pb-st"><i class="pb-dot"></i>Đang chờ shop nhận tiền… (tự cập nhật)</div>
@@ -1397,7 +1397,11 @@ function payWatch(box){
           el.outerHTML = payBox(Object.assign({}, o, {paid: r.da})); toast('✓', 'Shop đã nhận chuyển khoản đơn #' + o.id);
           box.querySelectorAll(`[data-edit="${o.id}"]`).forEach(b => b.remove());
         } else if (r.trang_thai === 'thieu') {
-          el.querySelector('.pb-st').innerHTML = `⚠ Shop mới nhận ${vnd(r.da)} / ${vnd(r.can)}. Bạn chuyển thêm <b>${vnd(r.can - r.da)}</b> (cùng nội dung) hoặc nhắn tin cho shop nhé.`;
+          // chuyển thiếu → mã QR mới đúng số tiền còn thiếu (cùng nội dung)
+          const left = r.can - r.da, qr = el.querySelector('.pb-qr'), url = qrUrl(left, o.ck.noi_dung), amt = el.querySelector('.pb-amt');
+          if (qr && qr.getAttribute('src') !== url) qr.src = url;
+          if (amt) { amt.querySelector('span').textContent = 'Còn thiếu'; amt.querySelector('.pb-money').textContent = vnd(left); amt.querySelector('.pb-cp').dataset.copy = left; }
+          el.querySelector('.pb-st').innerHTML = `<span>⚠ Shop mới nhận ${vnd(r.da)} / ${vnd(r.can)}. Bạn quét <b>mã QR mới</b> ở trên để chuyển thêm <b>${vnd(left)}</b> (cùng nội dung), hoặc nhắn tin cho shop nhé.</span>`;
         }
       } catch (e) {}
     }
