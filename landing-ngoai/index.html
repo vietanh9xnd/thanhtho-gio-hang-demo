@@ -1352,16 +1352,23 @@ async function placeOrder(){
     (rec && rec.ck ? `\nGiảm chuyển khoản trước: -${vnd(rec.ck.giam || 0)}\nCần chuyển khoản: ${vnd(rec.total)}` : `\nTổng (COD): ${vnd(rec ? rec.total : t.total)}`);
   view = 'done';
   $('cTitle').textContent = 'Đặt hàng thành công';
-  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}${rec && rec.ck ? 'Bạn chuyển khoản theo mã QR bên dưới, shop tự xác nhận khi nhận được tiền.' : 'Shop sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>${rec && rec.ck ? payBox(rec) : ''}<pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}${rec && rec.sua ? '<button class="btn ghost" style="margin-top:6px" id="editNow">Sửa đơn (trong 5 phút)</button>' : ''}<button class="btn" style="margin-top:10px" id="again">Tiếp tục mua sắm</button></div>`;
+  $('cBody').innerHTML = `<div class="ok-box"><div class="tick">✓</div><h3>Cảm ơn bạn đã đặt hàng!</h3><p style="color:var(--muted);margin-top:4px">${orderId ? 'Mã đơn: <b>#' + esc(orderId) + '</b> · ' : ''}${rec && rec.ck ? 'Bạn chuyển khoản theo mã QR bên dưới, shop tự xác nhận khi nhận được tiền.' : 'Shop sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>${rec && rec.ck ? payBox(rec) : ''}<pre>${head}${esc(txt)}</pre>${WORKER_URL ? '' : '<p style="color:var(--muted);font-size:12px">(Chế độ demo: chưa cài WORKER_URL nên đơn chưa được gửi đi.)</p>'}${rec && rec.sua ? '<button class="btn ghost" style="margin-top:6px" id="editNow" data-edit="' + esc(rec.id) + '">Sửa đơn · còn <span id="editLeft">' + mmss(editLeft(rec)) + '</span></button>' : ''}<button class="btn" style="margin-top:10px" id="again">Tiếp tục mua sắm</button></div>`;
   $('cSum').style.display = 'none';
   // giữ lựa chọn cách thanh toán cho lần sau, xoá phần thông tin còn lại
   const keepTT = t.tt; cart = []; save(); lsSet(SESSION_KEY, null); lsSet(FORM_KEY, CK_ON ? JSON.stringify({tt: keepTT}) : null); lastDraft = ''; ordering = false;
   $('again').onclick = closeCart;
   if (rec && rec.ck) payWatch($('cBody'));
-  if ($('editNow')) $('editNow').onclick = () => {
-    try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {}   // lùi từ màn sửa → về danh sách đơn
-    view = 'orders'; startEdit(rec.id);
-  };
+  if ($('editNow')) {
+    $('editNow').onclick = () => {
+      try { history.replaceState({tt: 'orders', d: hDepth}, '', stepUrl('orders')); } catch (e) {}   // lùi từ màn sửa → về danh sách đơn
+      view = 'orders'; startEdit(rec.id);
+    };
+    // đếm ngược thời gian sửa; hết giờ (hoặc nút bị gỡ vì đã nhận tiền) thì dừng
+    const tk = setInterval(() => {
+      const b = $('editNow'), sp = $('editLeft'); if (!b || !sp) return clearInterval(tk);
+      const left = editLeft(rec); if (left > 0) sp.textContent = mmss(left); else { b.remove(); clearInterval(tk); }
+    }, 1000);
+  }
 }
 
 /* ===== CHUYỂN KHOẢN: mã QR + tự báo khi shop nhận tiền ===== */
