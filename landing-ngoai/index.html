@@ -446,6 +446,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pb-bl input[type=number]{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px}
 .pb-bl[hidden],.pb-bl-ok[hidden]{display:none}
 .pb-bl-ok{margin-top:10px;padding:8px 10px;background:#eef6ff;color:#1f4f8a;border-radius:6px;font-size:13px}
+.pb-bl-again{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;font-size:13px;cursor:pointer}
 .ord-card .pbox{margin-top:10px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
 
@@ -1385,7 +1386,7 @@ function payBox(o){
       <button type="button" class="btn ghost pb-bl-btn">📎 Gửi ảnh biên lai</button>
       <input type="file" accept="image/*" class="pb-bl-file" hidden>
     </div>
-    <div class="pb-bl-ok" hidden>📎 Shop đã nhận biên lai của bạn, sẽ kiểm tra và xác nhận sớm.</div>
+    <div class="pb-bl-ok" hidden>📎 Shop đã nhận biên lai của bạn, sẽ kiểm tra và xác nhận sớm. <button type="button" class="pb-bl-again">Gửi lại ảnh khác</button></div>
   </div>`;
 }
 // ---- gửi ảnh biên lai (khách đã chuyển nhưng chưa được xác nhận) ----
@@ -1393,6 +1394,7 @@ const BL_AFTER = 3 * 60000;                           // hiện nút sau 3 phút
 function blShow(el, o, r){
   const sent = (r && r.bien_lai) || o.bl, wait = Date.now() - o.at > BL_AFTER || (r && r.trang_thai === 'thieu');
   const f = el.querySelector('.pb-bl'), ok = el.querySelector('.pb-bl-ok'); if (!f) return;
+  if (el.dataset.resend) { f.hidden = false; ok.hidden = true; return; }      // khách bấm "Gửi lại ảnh khác"
   f.hidden = sent || !wait; ok.hidden = !sent;
 }
 // nén ảnh: cạnh dài ≤ 1200px, JPEG, giảm chất lượng tới khi < ~450KB (base64)
@@ -1410,7 +1412,12 @@ function shrinkImg(file){
     img.src = url;
   });
 }
-document.addEventListener('click', e => { const b = e.target.closest('.pb-bl-btn'); if (b) b.parentNode.querySelector('.pb-bl-file').click(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pb-bl-btn'); if (b) b.parentNode.querySelector('.pb-bl-file').click();
+  const a = e.target.closest('.pb-bl-again');      // gửi nhầm ảnh → mở lại ô gửi, ảnh mới sẽ thay ảnh cũ
+  if (a) { const el = a.closest('.pbox'); el.dataset.resend = 1; el.querySelector('.pb-bl').hidden = false; el.querySelector('.pb-bl-ok').hidden = true;
+    const btn = el.querySelector('.pb-bl-btn'); btn.textContent = '📎 Chọn ảnh khác để gửi lại'; }
+});
 document.addEventListener('change', async e => {
   const inp = e.target.closest('.pb-bl-file'); if (!inp || !inp.files[0]) return;
   const el = inp.closest('.pbox'), btn = el.querySelector('.pb-bl-btn'), o = loadOrders().find(x => x.id === el.dataset.pst); if (!o) return;
@@ -1419,8 +1426,9 @@ document.addEventListener('change', async e => {
     const anh = await shrinkImg(inp.files[0]);
     const r = await post('/bien-lai', {id: o.id, ts: o.ts, sua: o.sua, anh, tien: parseInt(el.querySelector('.pb-bl-tien').value, 10) || 0});
     saveOrders(loadOrders().map(x => x.id === o.id ? Object.assign(x, {bl: true}) : x));
+    const again = !!el.dataset.resend; delete el.dataset.resend;
     el.querySelector('.pb-bl').hidden = true; el.querySelector('.pb-bl-ok').hidden = false;
-    toast('✓', r.ghep ? 'Đã ghép được khoản chuyển khoản' : 'Đã gửi biên lai cho shop');
+    toast('✓', r.ghep ? 'Đã ghép được khoản chuyển khoản' : again ? 'Đã gửi lại biên lai (thay ảnh cũ)' : 'Đã gửi biên lai cho shop');
     const box = el.closest('#cBody'); if (box) payWatch(box);     // hỏi lại trạng thái ngay
   } catch (err) { toast('!', err.message || 'Chưa gửi được biên lai'); }
   btn.disabled = false; btn.textContent = '📎 Gửi ảnh biên lai'; inp.value = '';
