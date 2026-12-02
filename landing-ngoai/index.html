@@ -98,6 +98,13 @@ input,textarea{font:inherit}
 .sec-title{font-weight:700;font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
 .sec-title small{color:var(--muted);font-weight:400;font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pager{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.pager::-webkit-scrollbar{display:none}
+.pager>.grid{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;align-content:start}
+.pdots{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
+.pdots i{width:7px;height:7px;border-radius:4px;background:#d9cfc8;cursor:pointer;transition:width .2s}
+.pdots i.on{background:var(--brand);width:18px}
+.pdots span{margin-left:6px;font-size:11.5px;color:var(--muted)}
 .pc{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;text-align:left;min-width:0}
 .pc [data-go]{display:block;width:100%}
 .pc img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#eee}
@@ -841,7 +848,7 @@ function renderPage(){
     </div>
     <div class="block">
       <div class="sec-title">Sản phẩm khác của shop <button class="all" data-go="${SHOP_PG}">Xem tất cả ›</button></div>
-      <div class="grid">${others.map(c => { const o = PRODUCTS[c]; return `
+      <div class="pager" id="oth">${Array.from({length: Math.ceil(others.length / 9)}, (_, k) => others.slice(k * 9, k * 9 + 9)).map(pg => `<div class="grid">${pg.map(c => { const o = PRODUCTS[c]; return `
         <div class="pc">
           <button data-go="${c}" title="Mở link /${c}"><img src="${IMG(o.imgs[0])}" alt="${esc(o.name)}" loading="lazy"></button>
           <div class="in">
@@ -850,9 +857,18 @@ function renderPage(){
             <div class="link">thanhthoclothing.top/${c}</div>
             <button class="add" data-quick="${c}">+ Thêm vào giỏ</button>
           </div>
-        </div>`; }).join('')}</div>
+        </div>`; }).join('')}</div>`).join('')}</div>
+      ${others.length > 9 ? `<div class="pdots" id="othDots">${Array.from({length: Math.ceil(others.length / 9)}, (_, k) => `<i class="${k ? '' : 'on'}" data-pg="${k}"></i>`).join('')}<span>Vuốt để xem thêm ›</span></div>` : ''}
     </div>`;
   initGallery(colorImgs(p, pageColor[cur]).length);
+  // "Sản phẩm khác": 9 mẫu / trang, vuốt ngang sang trang sau; chấm tròn báo trang đang xem
+  const oth = $('oth'), od = $('othDots');
+  if (oth && od) {
+    const dots = [...od.querySelectorAll('i')], hint = od.querySelector('span');
+    oth.addEventListener('scroll', () => { const i = Math.round(oth.scrollLeft / oth.clientWidth);
+      dots.forEach((d, k) => d.classList.toggle('on', k === i)); hint.textContent = i < dots.length - 1 ? 'Vuốt để xem thêm ›' : '‹ Vuốt lại'; }, {passive: true});
+    dots.forEach(d => d.onclick = () => oth.scrollTo({left: +d.dataset.pg * oth.clientWidth, behavior: 'smooth'}));
+  }
   // chọn màu → đổi bộ ảnh
   document.querySelectorAll('.sw').forEach(b => b.onclick = () => {
     pageColor[cur] = b.dataset.mau;
