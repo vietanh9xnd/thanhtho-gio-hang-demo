@@ -37,7 +37,7 @@
  *   CHUYỂN KHOẢN TRƯỚC (bật/tắt + số TK + mức giảm ở khối <script id="thanh-toan"> của landing):
  *   khách chọn "Chuyển khoản trước" → đơn được giảm (cột Khuyến mãi), ghi chú "CHỜ CHUYỂN KHOẢN", landing hiện mã VietQR
  *   nội dung "TTD<mã đơn>". POST /sepay (webhook SePay, header "Authorization: Apikey <SEPAY_KEY>"): tiền vào có "TTD<mã>"
- *   → cộng vào đơn, đủ tiền thì ghi "ĐÃ NHẬN CHUYỂN KHOẢN" lên đầu ghi chú + ô Trả trước (prepaid) của đơn POS.
+ *   → cộng vào đơn, đủ tiền thì ghi "ĐÃ NHẬN CHUYỂN KHOẢN" lên đầu ghi chú + ô Tiền chuyển khoản (transfer_money) của đơn POS.
  *   GET /tt?id=&ts=&sua=: landing hỏi đơn đã nhận tiền chưa (cần "mã sửa" của máy đã đặt).
  *   Trang tra cứu (cần ?key=<ADMIN_TOKEN>):
  *   GET /kiem-tra?key=…: kiểm tra API key, SHOP_ID, D1, bảng giá.
@@ -216,7 +216,8 @@ async function applyCatalog(env, d) {
   if (d.src && !cat[d.src]) d.src = '';                               // nguồn đơn chỉ theo mã có thật
   totalsOf(d, cat);
   // chuyển khoản trước: giảm theo cấu hình landing (tắt thì coi như COD)
-  if (d.tt === 'ck' && ckOn() && d.items.length) { d.ck = Math.min(ckGiam(), d.total); d.total -= d.ck; }
+  // giảm tối đa bằng tiền hàng (không trừ vào phí ship – POS chỉ giảm được trên từng sản phẩm)
+  if (d.tt === 'ck' && ckOn() && d.items.length) { d.ck = Math.min(ckGiam(), Math.max(0, d.sub - d.combo)); d.total -= d.ck; }
   else { d.tt = 'cod'; d.ck = 0; }
   return '';
 }
@@ -563,7 +564,7 @@ async function sepayHook(env, req) {
   await syncPaid(env, id).catch(() => {});                              // lỗi POS → lịch mỗi phút thử lại
   return { success: true, don: id };
 }
-// ghi tiền đã nhận lên đơn POS: dòng đầu ghi chú + ô Trả trước (prepaid)
+// ghi tiền đã nhận lên đơn POS: dòng đầu ghi chú + ô Tiền chuyển khoản (transfer_money)
 async function syncPaid(env, id) {
   const DB = await db(env);
   const r = await DB.prepare('SELECT * FROM ck WHERE id = ?').bind(id).first();
@@ -571,13 +572,14 @@ async function syncPaid(env, id) {
   const o = await pos(env, 'GET', `/orders/${id}`);
   let prepaidOk = false;
   try {
-    await pos(env, 'PUT', `/orders/${id}`, { prepaid: r.paid });
-    prepaidOk = Number((await pos(env, 'GET', `/orders/${id}`)).prepaid) === r.paid;
+    // ô "Tiền chuyển khoản" = transfer_money (prepaid là TỔNG đã trả, gửi prepaid thì POS ghi vào ô Tiền mặt – thử đơn #10017)
+    await pos(env, 'PUT', `/orders/${id}`, { transfer_money: r.paid });
+    prepaidOk = Number((await pos(env, 'GET', `/orders/${id}`)).transfer_money) === r.paid;
   } catch (e) {}
   const head = (r.paid >= r.need
     ? `✅ ĐÃ NHẬN CHUYỂN KHOẢN ${vnd(r.paid)} lúc ${vnTime(Date.now())}${r.paid > r.need ? ` (khách chuyển THỪA ${vnd(r.paid - r.need)})` : ''} – thu COD 0đ`
     : `⚠ KHÁCH MỚI CHUYỂN ${vnd(r.paid)} / cần ${vnd(r.need)} (THIẾU ${vnd(r.need - r.paid)}) – nhân viên liên hệ khách`) +
-    (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Trả trước, nhân viên điền tay') + '\n';
+    (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Tiền chuyển khoản, nhân viên điền tay') + '\n';
   const old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');   // bỏ dòng báo tiền cũ
   await pos(env, 'PUT', `/orders/${id}`, { note: head + old });
   await DB.prepare('UPDATE ck SET synced = 1 WHERE id = ? AND paid = ?').bind(id, r.paid).run();

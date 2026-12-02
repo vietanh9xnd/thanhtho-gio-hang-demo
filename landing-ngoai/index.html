@@ -597,7 +597,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 <!-- ===== CHUYỂN KHOẢN TRƯỚC (Worker cũng đọc khối này): "bat": true để bật; "ngan_hang" = mã VietQR của ngân hàng
      (MB, ACB, TPB, ICB = VietinBank, OCB, VCB, TCB…); "so_tk"; "chu_tk" (viết hoa không dấu); "giam" = số tiền giảm khi chuyển khoản trước -->
 <script type="application/json" id="thanh-toan">
-{"bat": true, "ngan_hang": "MB", "so_tk": "0916180193", "chu_tk": "DANG VIET ANH", "giam": 400000}
+{"bat": true, "ngan_hang": "MB", "so_tk": "0916180193", "chu_tk": "DANG VIET ANH", "giam": 10000}
 </script>
 <script>
 /* ===== DỮ LIỆU SẢN PHẨM: sửa trong khối <script id="san-pham"> ở trên ===== */
@@ -706,7 +706,7 @@ function totals(list = cart, tt = payTT()){
   const hasFreeVar = list.some(i => lineInfo(i).v.free);
   const free = after >= FREE_SHIP_MIN || hasFreeVar || combo.n > 0;
   const ship = list.length ? (free ? 0 : SHIP_FEE) : 0;
-  const ck = tt === 'ck' && list.length ? Math.min(CK_GIAM, after + ship) : 0;   // giảm khi chuyển khoản trước (Worker tính lại y hệt)
+  const ck = tt === 'ck' && list.length ? Math.min(CK_GIAM, Math.max(0, after)) : 0;   // giảm khi CK trước, tối đa bằng tiền hàng – không trừ phí ship (Worker tính y hệt)
   return {sub, combo, ship, ck, tt, total: after + ship - ck, free, count: list.reduce((s, i) => s + i.qty, 0)};
 }
 function renderBadge(bump){
