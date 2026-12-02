@@ -175,7 +175,8 @@ function totalsOf(d, cat) {
 let catalogCache = null, payCache = null;
 // chuyển khoản trước đang bật? (bật + đủ ngân hàng, số TK); trả mức giảm (đồng)
 const ckOn = () => !!(payCache && payCache.bat && payCache.ngan_hang && payCache.so_tk);
-const ckGiam = () => Math.max(0, Math.min(200000, parseInt(payCache && payCache.giam, 10) || 0));
+// mức giảm do chủ shop đặt trên landing (không giới hạn trần; khi tính đơn luôn ≤ tổng tiền)
+const ckGiam = () => Math.max(0, parseInt(payCache && payCache.giam, 10) || 0);
 const ckCode = id => 'TTD' + id;                                      // nội dung chuyển khoản của đơn
 async function catalog(env) {
   if (catalogCache && Date.now() - catalogCache.at < 5 * 60000) return catalogCache.data;
