@@ -84,6 +84,8 @@ export default {
       if (url.pathname === '/sepay' && req.method === 'POST') { const { status, ...r } = await sepayHook(env, req); return reply(r, status || 200); }
       if (url.pathname === '/tt' && req.method === 'GET') return reply(await payStatus(env, url.searchParams));
       if (url.pathname === '/bien-lai' && req.method === 'GET') return receiptPage(env, url.searchParams);
+      const bm = req.method === 'GET' && url.pathname.match(/^\/bl\/(\d{1,12})\/([A-Za-z0-9_-]{10,40})\.jpg$/);
+      if (bm) return receiptImage(env, bm[1], bm[2]);
       if (url.pathname === '/bien-lai' && req.method === 'POST') {
         if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
         const ip = req.headers.get('CF-Connecting-IP') || '';
@@ -659,7 +661,8 @@ async function receipt(env, raw, host) {
   try {
     const o = await pos(env, 'GET', `/orders/${id}`);
     const link = await receiptLink(env, id, host);
-    const line = `📎 Khách gửi biên lai ${vnTime(Date.now())} (báo đã chuyển ${vnd(tien)}), chưa khớp tiền – xem ảnh: ${link}\n`;
+    const att = await attachReceipt(env, id);
+    const line = `📎 Khách gửi biên lai ${vnTime(Date.now())} (báo đã chuyển ${vnd(tien)}), chưa khớp tiền – ${att ? 'ảnh ở mục Thanh toán, hoặc ' : ''}xem ảnh: ${link}\n`;
     await pos(env, 'PUT', `/orders/${id}`, { note: line + dropLines(o.note, BILL_LINE) });
     await addTag(env, id, o);
   } catch (e) {}
@@ -683,6 +686,33 @@ async function receiptPage(env, q) {
 // link xem ảnh biên lai (ký sẵn) để ghi vào ghi chú POS
 const WORKER_HOST = 'thanhtho-don.dangvietanh1801.workers.dev';
 const receiptLink = async (env, id, host) => `https://${host || WORKER_HOST}/bien-lai?id=${id}&s=${await signText(env, 'bl|' + id)}`;
+// link thẳng tới FILE ảnh (…/bl/<mã đơn>/<chữ ký>.jpg) – để gắn vào ô "ảnh chuyển khoản" của đơn POS
+const receiptImgUrl = async (env, id) => `https://${WORKER_HOST}/bl/${id}/${await signText(env, 'bl|' + id)}.jpg`;
+async function receiptImage(env, id, s) {
+  if (!sameText(s, await signText(env, 'bl|' + id))) return new Response('Not found', { status: 404 });
+  const DB = await db(env);
+  const p = DB && await DB.prepare('SELECT img FROM ck_proof WHERE id = ?').bind(id).first();
+  const m = p && String(p.img).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) return new Response('Not found', { status: 404 });
+  const bin = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+  return new Response(bin, { headers: { 'Content-Type': m[1], 'Cache-Control': 'private, max-age=300', 'Access-Control-Allow-Origin': '*' } });
+}
+/* Gắn ảnh biên lai vào ô "ảnh chuyển khoản" của đơn POS (trường bank_transfer_images – CHƯA rõ kiểu dữ liệu POS nhận):
+   thử lần lượt vài kiểu, đọc lại đơn để biết kiểu nào POS giữ; nhớ kiểu chạy được. Lỗi/không nhận → chỉ còn link trong ghi chú. */
+let billImgWay = null;
+async function attachReceipt(env, id) {
+  const url = await receiptImgUrl(env, id);
+  const ways = { list: [url], obj_url: [{ url }], obj_link: [{ link: url }] };
+  for (const [w, v] of Object.entries(ways)) {
+    if (billImgWay && billImgWay !== w) continue;
+    try {
+      await pos(env, 'PUT', `/orders/${id}`, { bank_transfer_images: v });
+      const got = (await pos(env, 'GET', `/orders/${id}`)).bank_transfer_images;
+      if (JSON.stringify(got || '').includes(`/bl/${id}/`)) { billImgWay = w; return true; }
+    } catch (e) {}
+  }
+  return false;
+}
 async function signText(env, text) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.EDIT_SECRET || env.PANCAKE_API_KEY || '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
@@ -704,7 +734,7 @@ async function syncPaid(env, id) {
   const head = [
     full ? `✅ ĐÃ CHUYỂN KHOẢN ĐỦ ${vnd(r.paid)} · ${vnTime(Date.now())} · COD 0đ${r.paid > r.need ? ` · khách chuyển THỪA ${vnd(r.paid - r.need)}` : ''}`
          : `⚠ MỚI NHẬN ${vnd(r.paid)} / ${vnd(r.need)} – THIẾU ${vnd(r.need - r.paid)}, liên hệ khách`,
-    r.ghep === 'bien_lai' ? `⚠ Tự ghép theo biên lai (khách ghi sai nội dung) – đối chiếu ảnh: ${await receiptLink(env, id)}` : '',
+    r.ghep === 'bien_lai' ? `⚠ Tự ghép theo biên lai (khách ghi sai nội dung) – ${(await attachReceipt(env, id)) ? 'ảnh ở mục Thanh toán, hoặc ' : ''}đối chiếu ảnh: ${await receiptLink(env, id)}` : '',
     prepaidOk ? '' : '⚠ Chưa tự điền được ô Tiền chuyển khoản – nhân viên điền tay'
   ].filter(Boolean).join('\n') + '\n';
   // thay các dòng báo tiền cũ; nhận đủ thì bỏ luôn dòng 💳 chờ CK và 📎 biên lai
