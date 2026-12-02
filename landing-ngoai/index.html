@@ -1372,10 +1372,10 @@ function payBox(o){
     <img class="pb-qr" src="${qrUrl(tien, nd)}" alt="Mã QR chuyển khoản" loading="lazy">
     <div class="pb-rows">
       <div><span>Ngân hàng</span><b>${esc(CK.ngan_hang)}</b></div>
-      <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Chép')}</div>
+      <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Sao chép')}</div>
       ${CK.chu_tk ? `<div><span>Chủ tài khoản</span><b>${esc(CK.chu_tk)}</b></div>` : ''}
-      <div class="pb-amt"><span>Số tiền</span><b class="pb-money">${vnd(tien)}</b>${cp(tien, 'Chép')}</div>
-      <div><span>Nội dung</span><b>${esc(nd)}</b>${cp(nd, 'Chép')}</div>
+      <div class="pb-amt"><span>Số tiền</span><b class="pb-money">${vnd(tien)}</b>${cp(tien, 'Sao chép')}</div>
+      <div><span>Nội dung</span><b>${esc(nd)}</b>${cp(nd, 'Sao chép')}</div>
     </div>
     <div class="pb-st"><i class="pb-dot"></i>Đang chờ shop nhận tiền… (tự cập nhật)</div>
     <small class="pb-tip">Mở app ngân hàng → Quét QR. Chuyển tay thì ghi đúng nội dung <b>${esc(nd)}</b> để shop xác nhận tự động.</small>
@@ -1427,7 +1427,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('.pb-cp'); if (!b) return;
-  const v = b.dataset.copy, done = () => { b.textContent = 'Đã chép'; setTimeout(() => b.textContent = 'Chép', 1500); };
+  const v = b.dataset.copy, done = () => { b.textContent = 'Đã sao chép'; setTimeout(() => b.textContent = 'Sao chép', 1500); };
   (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} t.remove(); });
 });
 // hỏi Worker mỗi 5 giây các đơn chuyển khoản chưa nhận tiền đang hiện trong khung (dừng khi khung đóng / đã nhận hết)
