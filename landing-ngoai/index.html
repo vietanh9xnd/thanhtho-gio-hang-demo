@@ -848,7 +848,7 @@ function renderPage(){
     </div>
     <div class="block">
       <div class="sec-title">Sản phẩm khác của shop <button class="all" data-go="${SHOP_PG}">Xem tất cả ›</button></div>
-      <div class="pager" id="oth">${Array.from({length: Math.ceil(others.length / 9)}, (_, k) => others.slice(k * 9, k * 9 + 9)).map(pg => `<div class="grid">${pg.map(c => { const o = PRODUCTS[c]; return `
+      <div class="pager" id="oth">${Array.from({length: Math.ceil(others.length / 6)}, (_, k) => others.slice(k * 6, k * 6 + 6)).map(pg => `<div class="grid">${pg.map(c => { const o = PRODUCTS[c]; return `
         <div class="pc">
           <button data-go="${c}" title="Mở link /${c}"><img src="${IMG(o.imgs[0])}" alt="${esc(o.name)}" loading="lazy"></button>
           <div class="in">
@@ -858,10 +858,10 @@ function renderPage(){
             <button class="add" data-quick="${c}">+ Thêm vào giỏ</button>
           </div>
         </div>`; }).join('')}</div>`).join('')}</div>
-      ${others.length > 9 ? `<div class="pdots" id="othDots">${Array.from({length: Math.ceil(others.length / 9)}, (_, k) => `<i class="${k ? '' : 'on'}" data-pg="${k}"></i>`).join('')}<span>Vuốt để xem thêm ›</span></div>` : ''}
+      ${others.length > 6 ? `<div class="pdots" id="othDots">${Array.from({length: Math.ceil(others.length / 6)}, (_, k) => `<i class="${k ? '' : 'on'}" data-pg="${k}"></i>`).join('')}<span>Vuốt để xem thêm ›</span></div>` : ''}
     </div>`;
   initGallery(colorImgs(p, pageColor[cur]).length);
-  // "Sản phẩm khác": 9 mẫu / trang, vuốt ngang sang trang sau; chấm tròn báo trang đang xem
+  // "Sản phẩm khác": 6 mẫu / trang, vuốt ngang sang trang sau; chấm tròn báo trang đang xem
   const oth = $('oth'), od = $('othDots');
   if (oth && od) {
     const dots = [...od.querySelectorAll('i')], hint = od.querySelector('span');
