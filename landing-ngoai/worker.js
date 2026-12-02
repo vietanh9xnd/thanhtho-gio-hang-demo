@@ -39,6 +39,9 @@
  *   nội dung "TTD<mã đơn>". POST /sepay (webhook SePay, header "Authorization: Apikey <SEPAY_KEY>"): tiền vào có "TTD<mã>"
  *   → cộng vào đơn, đủ tiền thì ghi "ĐÃ NHẬN CHUYỂN KHOẢN" lên đầu ghi chú + ô Tiền chuyển khoản (transfer_money) của đơn POS.
  *   GET /tt?id=&ts=&sua=: landing hỏi đơn đã nhận tiền chưa (cần "mã sửa" của máy đã đặt).
+ *   POST /bien-lai: khách ghi sai nội dung → gửi ảnh biên lai + số tiền; có đúng 1 khoản tiền vào chưa khớp đơn nào cùng số tiền
+ *   → tự ghép (ghi chú "TỰ GHÉP THEO BIÊN LAI"); chưa có thì ghi chú POS kèm link xem ảnh, tiền về sau đúng số tiền → webhook tự ghép.
+ *   GET /bien-lai?id=&s=: xem ảnh biên lai + các khoản tiền chưa khớp (link ký sẵn trong ghi chú POS).
  *   Trang tra cứu (cần ?key=<ADMIN_TOKEN>):
  *   GET /kiem-tra?key=…: kiểm tra API key, SHOP_ID, D1, bảng giá.
  *   GET /san-pham?tim=TT033&key=…: xem các mẫu mã trong kho POS khớp từ khoá (mã, tên, thuộc tính, giá, tồn).
@@ -79,6 +82,13 @@ export default {
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
       if (url.pathname === '/sepay' && req.method === 'POST') { const { status, ...r } = await sepayHook(env, req); return reply(r, status || 200); }
       if (url.pathname === '/tt' && req.method === 'GET') return reply(await payStatus(env, url.searchParams));
+      if (url.pathname === '/bien-lai' && req.method === 'GET') return receiptPage(env, url.searchParams);
+      if (url.pathname === '/bien-lai' && req.method === 'POST') {
+        if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
+        const ip = req.headers.get('CF-Connecting-IP') || '';
+        if (!(await allow(env, ip, 'bienlai', crypto.randomUUID(), 10))) return reply({ ok: false, error: 'Bạn gửi nhiều lần quá. Vui lòng nhắn tin cho shop' }, 429);
+        return reply(await receipt(env, await req.json().catch(() => null), url.host));
+      }
       if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
         if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
@@ -477,6 +487,8 @@ async function db(env) {
     // đơn chọn chuyển khoản: need = số cần chuyển, paid = đã nhận; synced = 0 → chưa ghi được lên POS (lịch mỗi phút thử lại)
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS ck (id TEXT PRIMARY KEY, need INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 1, last TEXT)').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS ck_tx (tx TEXT PRIMARY KEY, order_id TEXT, amount INTEGER, at INTEGER, content TEXT)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ck_proof (id TEXT PRIMARY KEY, img TEXT NOT NULL, tien INTEGER NOT NULL, at INTEGER NOT NULL)').run();
+    try { await env.DB.prepare('ALTER TABLE ck ADD COLUMN ghep TEXT').run(); } catch (e) {}   // bảng cũ chưa có cột ghep
     tableReady = true;
   }
   return env.DB;
@@ -523,6 +535,8 @@ async function createDueDrafts(env) {
   const unsynced = await DB.prepare('SELECT id FROM ck WHERE synced = 0 LIMIT 5').all();
   for (const r of unsynced.results || []) await syncPaid(env, r.id).catch(() => {});
   await DB.prepare('DELETE FROM ck WHERE at < ?').bind(now - 60 * 86400000).run();
+  await DB.prepare('DELETE FROM ck_proof WHERE at < ?').bind(now - 60 * 86400000).run();
+  await DB.prepare('DELETE FROM ck_tx WHERE at < ?').bind(now - 60 * 86400000).run();
 }
 
 async function placeOrder(env, d) {
@@ -558,11 +572,79 @@ async function sepayHook(env, req) {
   const ins = await DB.prepare('INSERT OR IGNORE INTO ck_tx (tx, order_id, amount, at, content) VALUES (?, ?, ?, ?, ?)').bind(tx, id, amount, Date.now(), str(text, 300)).run();
   if (!ins.meta || ins.meta.changes !== 1) return { success: true, bo_qua: 'giao dịch đã nhận' };
   const row = id && await DB.prepare('SELECT id FROM ck WHERE id = ?').bind(id).first();
-  if (!row) return { success: true, bo_qua: 'không khớp đơn chuyển khoản nào' };   // nhân viên tự đối chiếu trên SePay
-  await DB.prepare(`UPDATE ck SET paid = paid + ?, synced = 0, last = ?,
-      state = CASE WHEN paid + ? >= need THEN 'da_nhan' ELSE 'thieu' END WHERE id = ?`).bind(amount, str(b.transactionDate || '', 30), amount, id).run();
-  await syncPaid(env, id).catch(() => {});                              // lỗi POS → lịch mỗi phút thử lại
+  if (!row) {
+    // sai/thiếu nội dung: khách nào đã gửi biên lai đúng số tiền này (chỉ 1 đơn) → tự ghép
+    const pend = await DB.prepare(`SELECT ck.id FROM ck JOIN ck_proof p ON p.id = ck.id
+        WHERE ck.state != 'da_nhan' AND p.tien = ? AND ck.at > ? LIMIT 2`).bind(amount, Date.now() - 3 * 86400000).all();
+    const list = pend.results || [];
+    if (list.length !== 1) return { success: true, bo_qua: 'không khớp đơn chuyển khoản nào' };   // chờ khách gửi biên lai / nhân viên đối chiếu
+    await DB.prepare('UPDATE ck_tx SET order_id = ? WHERE tx = ?').bind(list[0].id, tx).run();
+    await applyPay(env, list[0].id, amount, 'bien_lai');
+    return { success: true, don: list[0].id, ghep: 'bien_lai' };
+  }
+  await applyPay(env, id, amount, '');
   return { success: true, don: id };
+}
+// cộng tiền vào đơn rồi ghi lên POS (lỗi POS → lịch mỗi phút thử lại); ghep = 'bien_lai' khi tự ghép theo biên lai
+async function applyPay(env, id, amount, ghep) {
+  const DB = await db(env);
+  await DB.prepare(`UPDATE ck SET paid = paid + ?, synced = 0, ghep = CASE WHEN ? != '' THEN ? ELSE ghep END,
+      state = CASE WHEN paid + ? >= need THEN 'da_nhan' ELSE 'thieu' END WHERE id = ?`).bind(amount, ghep, ghep, amount, id).run();
+  await syncPaid(env, id).catch(() => {});
+}
+
+/* ---------- Biên lai: khách đã chuyển nhưng sai nội dung → gửi ảnh, Worker tìm khoản tiền chưa khớp để ghép ---------- */
+// POST /bien-lai {id, ts, sua, anh: "data:image/jpeg;base64,…", tien}
+async function receipt(env, raw, host) {
+  const id = String(raw && raw.id || ''), ts = Number(raw && raw.ts) || 0, sig = String(raw && raw.sua || '');
+  if (!/^\d{1,12}$/.test(id) || !ts || !sig || !sameText(sig, await signEdit(env, id, ts))) return { ok: false, error: 'Không gửi được biên lai cho đơn này' };
+  const anh = String(raw.anh || '');
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(anh) || anh.length > 700000) return { ok: false, error: 'Ảnh không hợp lệ hoặc quá lớn' };
+  const DB = await db(env);
+  const r = DB && await DB.prepare('SELECT * FROM ck WHERE id = ?').bind(id).first();
+  if (!r) return { ok: false, error: 'Đơn này không chọn chuyển khoản' };
+  if (r.state === 'da_nhan') return { ok: true, ghep: true, da_nhan: true };
+  const left = r.need - r.paid;
+  const tien = Math.max(1000, Math.min(50000000, parseInt(raw.tien, 10) || left));
+  await DB.prepare('INSERT OR REPLACE INTO ck_proof (id, img, tien, at) VALUES (?, ?, ?, ?)').bind(id, anh, tien, Date.now()).run();
+  // khoản tiền vào chưa khớp đơn nào, đúng số tiền khách báo, từ 10 phút trước lúc đặt → chỉ ghép khi có đúng 1 khoản
+  const txs = (await DB.prepare('SELECT tx, amount FROM ck_tx WHERE order_id IS NULL AND amount = ? AND at > ? LIMIT 2').bind(tien, r.at - 10 * 60000).all()).results || [];
+  if (txs.length === 1) {
+    const claim = await DB.prepare('UPDATE ck_tx SET order_id = ? WHERE tx = ? AND order_id IS NULL').bind(id, txs[0].tx).run();
+    if (claim.meta && claim.meta.changes === 1) {
+      await applyPay(env, id, txs[0].amount, 'bien_lai');
+      const s = await DB.prepare('SELECT need, paid, state FROM ck WHERE id = ?').bind(id).first();
+      return { ok: true, ghep: true, trang_thai: s.state, can: s.need, da: s.paid };
+    }
+  }
+  // chưa thấy tiền: báo nhân viên trên POS (tiền về sau mà đúng số tiền → webhook tự ghép)
+  try {
+    const o = await pos(env, 'GET', `/orders/${id}`);
+    const link = `https://${host}/bien-lai?id=${id}&s=${await signText(env, 'bl|' + id)}`;
+    const line = `📎 KHÁCH GỬI BIÊN LAI lúc ${vnTime(Date.now())} (khách báo đã chuyển ${vnd(tien)}) – chưa thấy tiền khớp, nhân viên kiểm tra: ${link}\n`;
+    await pos(env, 'PUT', `/orders/${id}`, { note: line + String(o.note || '').replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '') });
+  } catch (e) {}
+  return { ok: true, ghep: false };
+}
+// GET /bien-lai?id=&s=: xem ảnh biên lai (link ký sẵn trong ghi chú POS)
+async function receiptPage(env, q) {
+  const id = String(q.get('id') || ''), s = String(q.get('s') || '');
+  const page = body => new Response(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Biên lai #${id}</title>
+<style>body{font:14px system-ui,sans-serif;margin:16px;color:#222}img{max-width:100%;border:1px solid #ddd;border-radius:6px}</style></head><body>${body}</body></html>`,
+    { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+  if (!/^\d{1,12}$/.test(id) || !sameText(s, await signText(env, 'bl|' + id))) return page('<p>Link không hợp lệ</p>');
+  const DB = await db(env);
+  const p = DB && await DB.prepare('SELECT p.img, p.tien, p.at, ck.need, ck.paid, ck.state FROM ck_proof p LEFT JOIN ck ON ck.id = p.id WHERE p.id = ?').bind(id).first();
+  if (!p) return page('<p>Không có biên lai</p>');
+  const unmatched = (await DB.prepare('SELECT amount, at, content FROM ck_tx WHERE order_id IS NULL AND at > ? ORDER BY at DESC LIMIT 30').bind(p.at - 3 * 86400000).all()).results || [];
+  const e = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return page(`<h2>Biên lai đơn #${id}</h2><p>Khách báo đã chuyển <b>${vnd(p.tien)}</b> lúc ${vnTime(p.at)} · Đơn cần ${vnd(p.need || 0)}, Worker đã nhận ${vnd(p.paid || 0)} (${e(p.state)})</p>
+<img src="${p.img}" alt="Biên lai"><h3>Tiền vào chưa khớp đơn nào (3 ngày)</h3>${unmatched.length ? '<ul>' + unmatched.map(t => `<li>${vnd(t.amount)} · ${vnTime(t.at)} · ${e(t.content)}</li>`).join('') + '</ul>' : '<p>Không có</p>'}`);
+}
+async function signText(env, text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.EDIT_SECRET || env.PANCAKE_API_KEY || '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 24);
 }
 // ghi tiền đã nhận lên đơn POS: dòng đầu ghi chú + ô Tiền chuyển khoản (transfer_money)
 async function syncPaid(env, id) {
@@ -579,8 +661,11 @@ async function syncPaid(env, id) {
   const head = (r.paid >= r.need
     ? `✅ ĐÃ NHẬN CHUYỂN KHOẢN ${vnd(r.paid)} lúc ${vnTime(Date.now())}${r.paid > r.need ? ` (khách chuyển THỪA ${vnd(r.paid - r.need)})` : ''} – thu COD 0đ`
     : `⚠ KHÁCH MỚI CHUYỂN ${vnd(r.paid)} / cần ${vnd(r.need)} (THIẾU ${vnd(r.need - r.paid)}) – nhân viên liên hệ khách`) +
+    (r.ghep === 'bien_lai' ? ' – ⚠ TỰ GHÉP THEO BIÊN LAI (khách ghi sai nội dung), nhân viên đối chiếu' : '') +
     (prepaidOk ? '' : ' – ⚠ chưa tự điền được ô Tiền chuyển khoản, nhân viên điền tay') + '\n';
-  const old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');   // bỏ dòng báo tiền cũ
+  // bỏ dòng báo tiền cũ (và dòng "khách gửi biên lai" khi đã nhận đủ)
+  let old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');
+  if (r.paid >= r.need) old = old.replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '');
   await pos(env, 'PUT', `/orders/${id}`, { note: head + old });
   await DB.prepare('UPDATE ck SET synced = 1 WHERE id = ? AND paid = ?').bind(id, r.paid).run();
 }
@@ -589,8 +674,8 @@ async function payStatus(env, q) {
   const id = String(q.get('id') || ''), ts = Number(q.get('ts')) || 0, sig = String(q.get('sua') || '');
   if (!/^\d{1,12}$/.test(id) || !ts || !sig || !sameText(sig, await signEdit(env, id, ts))) return { ok: false, error: 'Không xem được đơn này' };
   const DB = await db(env);
-  const r = DB && await DB.prepare('SELECT need, paid, state FROM ck WHERE id = ?').bind(id).first();
-  return r ? { ok: true, tt: 'ck', trang_thai: r.state, can: r.need, da: r.paid } : { ok: true, tt: 'cod' };
+  const r = DB && await DB.prepare('SELECT need, paid, state, (SELECT 1 FROM ck_proof p WHERE p.id = ck.id) bl FROM ck WHERE id = ?').bind(id).first();
+  return r ? { ok: true, tt: 'ck', trang_thai: r.state, can: r.need, da: r.paid, bien_lai: !!r.bl } : { ok: true, tt: 'cod' };
 }
 
 /* ---------- Sửa đơn trong 5 phút sau khi đặt ---------- */

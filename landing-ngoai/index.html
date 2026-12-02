@@ -440,6 +440,12 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pb-dot{width:8px;height:8px;border-radius:50%;background:#e0a100;flex:none;animation:pbp 1.2s infinite}
 @keyframes pbp{50%{opacity:.25}}
 .pb-tip{display:block;color:var(--muted);font-size:12px;margin-top:8px}
+.pb-bl{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px}
+.pb-bl p{color:#444;margin-bottom:8px}
+.pb-bl label{display:flex;align-items:center;gap:8px;color:var(--muted);margin-bottom:8px}
+.pb-bl input[type=number]{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px}
+.pb-bl[hidden],.pb-bl-ok[hidden]{display:none}
+.pb-bl-ok{margin-top:10px;padding:8px 10px;background:#eef6ff;color:#1f4f8a;border-radius:6px;font-size:13px}
 .ord-card .pbox{margin-top:10px}
 .ok-box pre{text-align:left;white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;margin:14px 0;font-family:inherit}
 
@@ -1373,8 +1379,52 @@ function payBox(o){
     </div>
     <div class="pb-st"><i class="pb-dot"></i>Đang chờ shop nhận tiền… (tự cập nhật)</div>
     <small class="pb-tip">Mở app ngân hàng → Quét QR. Chuyển tay thì ghi đúng nội dung <b>${esc(nd)}</b> để shop xác nhận tự động.</small>
+    <div class="pb-bl" hidden>
+      <p>Đã chuyển nhưng chưa được xác nhận (ví dụ ghi sai nội dung)? Gửi ảnh biên lai để shop ghép đơn.</p>
+      <label>Số tiền đã chuyển <input type="number" inputmode="numeric" class="pb-bl-tien" value="${tien}"></label>
+      <button type="button" class="btn ghost pb-bl-btn">📎 Gửi ảnh biên lai</button>
+      <input type="file" accept="image/*" class="pb-bl-file" hidden>
+    </div>
+    <div class="pb-bl-ok" hidden>📎 Shop đã nhận biên lai của bạn, sẽ kiểm tra và xác nhận sớm.</div>
   </div>`;
 }
+// ---- gửi ảnh biên lai (khách đã chuyển nhưng chưa được xác nhận) ----
+const BL_AFTER = 3 * 60000;                           // hiện nút sau 3 phút chờ (hoặc khi chuyển thiếu)
+function blShow(el, o, r){
+  const sent = (r && r.bien_lai) || o.bl, wait = Date.now() - o.at > BL_AFTER || (r && r.trang_thai === 'thieu');
+  const f = el.querySelector('.pb-bl'), ok = el.querySelector('.pb-bl-ok'); if (!f) return;
+  f.hidden = sent || !wait; ok.hidden = !sent;
+}
+// nén ảnh: cạnh dài ≤ 1200px, JPEG, giảm chất lượng tới khi < ~450KB (base64)
+function shrinkImg(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      let w = img.naturalWidth, h = img.naturalHeight; const k = Math.min(1, 1200 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      let q = .8, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 450000 && q > .3) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+      d.length > 650000 ? rej(new Error('Ảnh quá lớn')) : res(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Không đọc được ảnh')); };
+    img.src = url;
+  });
+}
+document.addEventListener('click', e => { const b = e.target.closest('.pb-bl-btn'); if (b) b.parentNode.querySelector('.pb-bl-file').click(); });
+document.addEventListener('change', async e => {
+  const inp = e.target.closest('.pb-bl-file'); if (!inp || !inp.files[0]) return;
+  const el = inp.closest('.pbox'), btn = el.querySelector('.pb-bl-btn'), o = loadOrders().find(x => x.id === el.dataset.pst); if (!o) return;
+  btn.disabled = true; btn.textContent = 'Đang gửi biên lai…';
+  try {
+    const anh = await shrinkImg(inp.files[0]);
+    const r = await post('/bien-lai', {id: o.id, ts: o.ts, sua: o.sua, anh, tien: parseInt(el.querySelector('.pb-bl-tien').value, 10) || 0});
+    saveOrders(loadOrders().map(x => x.id === o.id ? Object.assign(x, {bl: true}) : x));
+    el.querySelector('.pb-bl').hidden = true; el.querySelector('.pb-bl-ok').hidden = false;
+    toast('✓', r.ghep ? 'Đã ghép được khoản chuyển khoản' : 'Đã gửi biên lai cho shop');
+    const box = el.closest('#cBody'); if (box) payWatch(box);     // hỏi lại trạng thái ngay
+  } catch (err) { toast('!', err.message || 'Chưa gửi được biên lai'); }
+  btn.disabled = false; btn.textContent = '📎 Gửi ảnh biên lai'; inp.value = '';
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('.pb-cp'); if (!b) return;
   const v = b.dataset.copy, done = () => { b.textContent = 'Đã chép'; setTimeout(() => b.textContent = 'Chép', 1500); };
@@ -1392,6 +1442,7 @@ function payWatch(box){
       try {
         const r = await fetch(`${WORKER_URL.replace(/\/$/, '')}/tt?id=${encodeURIComponent(o.id)}&ts=${o.ts}&sua=${encodeURIComponent(o.sua)}`).then(x => x.json());
         if (!r.ok || r.tt !== 'ck') continue;
+        if (r.trang_thai !== 'da_nhan') blShow(el, o, r);
         if (r.trang_thai === 'da_nhan') {
           saveOrders(loadOrders().map(x => x.id === o.id ? Object.assign(x, {paid: r.da}) : x));
           el.outerHTML = payBox(Object.assign({}, o, {paid: r.da})); toast('✓', 'Shop đã nhận chuyển khoản đơn #' + o.id);
@@ -1401,6 +1452,7 @@ function payWatch(box){
           const left = r.can - r.da, qr = el.querySelector('.pb-qr'), url = qrUrl(left, o.ck.noi_dung), amt = el.querySelector('.pb-amt');
           if (qr && qr.getAttribute('src') !== url) qr.src = url;
           if (amt) { amt.querySelector('span').textContent = 'Còn thiếu'; amt.querySelector('.pb-money').textContent = vnd(left); amt.querySelector('.pb-cp').dataset.copy = left; }
+          const bt = el.querySelector('.pb-bl-tien'); if (bt && document.activeElement !== bt && !bt.dataset.set) { bt.value = left; bt.dataset.set = 1; }
           el.querySelector('.pb-st').innerHTML = `<span>⚠ Shop mới nhận ${vnd(r.da)} / ${vnd(r.can)}. Bạn quét <b>mã QR mới</b> ở trên để chuyển thêm <b>${vnd(left)}</b> (cùng nội dung), hoặc nhắn tin cho shop nhé.</span>`;
         }
       } catch (e) {}
