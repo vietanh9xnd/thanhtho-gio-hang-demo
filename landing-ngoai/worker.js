@@ -20,6 +20,7 @@
  *   RATE_ORDERS      (Text, tuỳ chọn) số đơn thật tối đa mỗi IP mỗi giờ, mặc định 10
  *   RATE_SESSIONS    (Text, tuỳ chọn) số khách điền dở (phiên) tối đa mỗi IP mỗi giờ, mặc định 10
  *   EDIT_SECRET      (Secret, tuỳ chọn) khoá ký "mã sửa đơn"; chưa cài thì dùng PANCAKE_API_KEY
+ *   BILL_TAG         (Text, tuỳ chọn) tên thẻ POS gắn cho đơn tự ghép theo biên lai, mặc định "Kiểm tra biên lai" (tạo thẻ sẵn trong POS)
  *   SEPAY_KEY        (Secret, tuỳ chọn) API key đặt trong webhook SePay (kiểu xác thực "API Key") → bật xác nhận chuyển khoản tự động
  *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
@@ -439,6 +440,30 @@ async function orderSource(env, code, page) {
 }
 
 /* ---------- Thẻ cho đơn nháp (mặc định thẻ "Draft form" giống Webcake) ---------- */
+/* ---------- Thẻ "Kiểm tra biên lai": đơn tự ghép theo biên lai / khách gửi biên lai chưa khớp tiền ----------
+   Thẻ phải tạo sẵn trong POS (tên ở BL_TAG, đổi được bằng biến BILL_TAG); chưa có thẻ thì chỉ ghi chú. */
+const BL_TAG = 'Kiểm tra biên lai';
+const tagByName = {};
+async function findTag(env, want) {
+  const k = want.toLowerCase();
+  if (tagByName[k] && Date.now() - tagByName[k].at < 10 * 60000) return tagByName[k].t;
+  let t = null;
+  try { const list = await pos(env, 'GET', '/orders/tags'); t = (Array.isArray(list) ? list : []).find(x => String(x.name).trim().toLowerCase() === k) || null; } catch (e) {}
+  tagByName[k] = { t: t && { id: t.id, name: t.name }, at: Date.now() };
+  return tagByName[k].t;
+}
+// thêm thẻ vào đơn (giữ thẻ cũ); lỗi thì bỏ qua – không chặn việc ghi tiền / ghi chú
+async function addTag(env, id, o) {
+  try {
+    const t = await findTag(env, env.BILL_TAG || BL_TAG);
+    if (!t) return false;
+    const old = (o && o.tags || []).map(x => x && typeof x === 'object' ? { id: x.id, name: x.name } : { id: x });
+    if (old.some(x => String(x.id) === String(t.id))) return true;
+    await pos(env, 'PUT', `/orders/${id}`, { tags: old.concat(t) });
+    return true;
+  } catch (e) { return false; }
+}
+
 let tagCache;
 async function draftTag(env) {
   const want = env.DRAFT_TAG || 'Draft form';
@@ -623,6 +648,7 @@ async function receipt(env, raw, host) {
     const link = await receiptLink(env, id, host);
     const line = `📎 KHÁCH GỬI BIÊN LAI lúc ${vnTime(Date.now())} (khách báo đã chuyển ${vnd(tien)}) – chưa thấy tiền khớp, nhân viên kiểm tra: ${link}\n`;
     await pos(env, 'PUT', `/orders/${id}`, { note: line + String(o.note || '').replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '') });
+    await addTag(env, id, o);
   } catch (e) {}
   return { ok: true, ghep: false };
 }
@@ -670,6 +696,7 @@ async function syncPaid(env, id) {
   let old = String(o.note || '').replace(/^(✅ ĐÃ NHẬN CHUYỂN KHOẢN|⚠ KHÁCH MỚI CHUYỂN)[^\n]*\n/, '');
   if (r.paid >= r.need) old = old.replace(/^📎 KHÁCH GỬI BIÊN LAI[^\n]*\n/, '');
   await pos(env, 'PUT', `/orders/${id}`, { note: head + old });
+  if (r.ghep === 'bien_lai') await addTag(env, id, o);                    // thẻ "Kiểm tra biên lai" cho nhân viên lọc
   await DB.prepare('UPDATE ck SET synced = 1 WHERE id = ? AND paid = ?').bind(id, r.paid).run();
 }
 // GET /tt?id=&ts=&sua=: chỉ máy đã đặt đơn (có "mã sửa") mới xem được
