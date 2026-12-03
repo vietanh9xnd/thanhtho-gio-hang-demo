@@ -726,9 +726,16 @@ function renderBadge(bump){
 /* ===== TRANG SẢN PHẨM (mỗi mã = 1 link riêng, ví dụ /TT037) ===== */
 let cur = SHOWN[0];
 const SHOP_PG = 'cua-hang';        // trang cửa hàng: …/#cua-hang
-function codeFromHash(){ const h = location.hash.slice(1); if (h.toLowerCase() === SHOP_PG) return SHOP_PG; return SHOWN.includes(h.toUpperCase()) ? h.toUpperCase() : SHOWN[0]; }
+// Tên miền riêng (qua Worker thanhtho-trang): mã nằm trên đường dẫn /TT033 như link Webcake cũ; github.io / máy thử: mã sau #
+const PATH_MODE = !/(github\.io|^localhost|^127\.|\.test)$/.test(location.hostname) && !/\/landing-ngoai\//.test(location.pathname);
+function codeFromHash(){
+  let h = location.hash.slice(1);
+  if (PATH_MODE && !h) h = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+  if (h.toLowerCase() === SHOP_PG) return SHOP_PG; return SHOWN.includes(h.toUpperCase()) ? h.toUpperCase() : SHOWN[0];
+}
+function codeUrl(code){ return PATH_MODE ? '/' + code + location.search : location.pathname + location.search + '#' + code; }
 // Bấm sang sản phẩm khác = 1 bước lịch sử mới → nút ‹ › của trình duyệt (cả trong Facebook) quay lại / tiến tới được
-function go(code){ if (code === cur) { window.scrollTo(0, 0); return; } cur = code; try { history.pushState({p: code}, '', location.pathname + location.search + '#' + code); } catch (e) {} renderPage(); }
+function go(code){ if (code === cur) { window.scrollTo(0, 0); return; } cur = code; try { history.pushState({p: code}, '', codeUrl(code)); } catch (e) {} renderPage(); }
 function syncProduct(){ const c = codeFromHash(); if (c !== cur) { cur = c; renderPage(); } }
 function galleryHtml(p, imgs){
   // "tl": tỉ lệ khung ảnh riêng (mặc định 418/639 giống trang Webcake)
@@ -1609,6 +1616,7 @@ function openMsg(e){
 };
 window.addEventListener('hashchange', syncProduct);
 cur = codeFromHash(); renderPage(); renderBadge();
+if (PATH_MODE && location.hash) try { history.replaceState(history.state, '', codeUrl(cur)); } catch (e) {}   // /#TT033 → /TT033
 if (!WORKER_URL) { $('ribbon').innerHTML = '<b>BẢN DEMO</b> · Chưa nối Pancake – đơn không được gửi đi'; }
 </script>
 </body>
