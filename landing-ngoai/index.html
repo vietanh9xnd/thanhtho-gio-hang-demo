@@ -3,7 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="facebook-domain-verification" content="tustkwt9r6vsoc9jz41kznevjnhkoa" />
 <title>Thanh Thỏ Giỏ Hàng</title>
+<script>
+/* ===== PIXEL Facebook + TikTok (chép từ trang Webcake) – chỉ chạy trên tên miền thật, bản thử github.io không gửi ===== */
+window.TRACK_ON = /(^|\.)thanhthoclothing\.top$/.test(location.hostname);
+window.FB_PIXELS = ['1535813253781343', '1590887101594116', '29052665121037423', '4038007536488769', '949273767315308'];
+window.TT_PIXELS = ['CI6R323C77UBJAEBQABG', 'CI7D793C77UBJAEBQP20', 'CP5O7PJC77U2JRJDD2C0', 'D4C88QBC77U8LSGFOGQG'];
+if (TRACK_ON) {
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  FB_PIXELS.forEach(id => fbq('init', id));
+  fbq('track', 'PageView');
+  !function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=d.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=d.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)}}(window,document,'ttq');
+  TT_PIXELS.forEach(id => ttq.load(id));
+  ttq.page();
+}
+// Gửi 1 sự kiện cho mọi pixel. ev: ViewContent / AddToCart / InitiateCheckout / CompleteRegistration (giống tên Webcake đang dùng)
+// items: [{id: 'TT033', qty, price}] · id: mã sự kiện (để sau này Conversions API không đếm trùng)
+window.track = function(ev, value, items, id){
+  if (!TRACK_ON) return;
+  items = items || [];
+  try { fbq('track', ev, {value: value || 0, currency: 'VND', content_type: 'product', content_ids: items.map(i => i.id), num_items: items.reduce((s, i) => s + (i.qty || 1), 0)}, id ? {eventID: id} : undefined); } catch (e) {}
+  try { ttq.track(ev, {value: value || 0, currency: 'VND', content_type: 'product', contents: items.map(i => ({content_id: i.id, quantity: i.qty || 1, price: i.price || 0}))}, id ? {event_id: id} : undefined); } catch (e) {}
+};
+window.trackPage = function(){ if (!TRACK_ON) return; try { fbq('track', 'PageView'); } catch (e) {} try { ttq.page(); } catch (e) {} };
+</script>
 <style>
 :root{
   --brand:#ee4d2d; --brand-dark:#d73211; --brand-soft:#fff1ee;
@@ -675,7 +699,11 @@ function addToCart(code, varId, size, qty, color, parts){
   if (ex) ex.qty = Math.min(ex.qty + qty, 10);
   else cart.push({key, code, varId, size, qty, color: color || '', parts: parts || [], skus: skusOf(parts)});
   save();
+  const v = PRODUCTS[code].vars.find(x => x.id === varId);
+  track('AddToCart', (v ? v.p : 0) * qty, [{id: code, qty, price: v ? v.p : 0}]);
 }
+// sản phẩm trong giỏ → dạng pixel cần
+function trackItems(list){ return list.filter(i => PRODUCTS[i.code]).map(i => { const v = PRODUCTS[i.code].vars.find(x => x.id === i.varId); return {id: i.code, qty: i.qty, price: v ? v.p : 0}; }); }
 function lineInfo(i){ const p = PRODUCTS[i.code], v = p.vars.find(x => x.id === i.varId); return {p, v, total: v.p * i.qty}; }
 // Tên dòng trong giỏ: áo / váy lẻ → tên phân loại; "Cả set" → tên sản phẩm; loại khác (1 set, combo) → tên SP – phân loại
 // Mã mẫu mã trong POS (ví dụ TT033-DEN-S) của các variation_id; set = "áo + váy"
@@ -839,7 +867,13 @@ function renderShop(){
   });
   window.scrollTo(0, 0);
 }
+let lastView = null;   // pixel: mỗi lần sang sản phẩm khác = 1 PageView + ViewContent (như mở trang Webcake mới)
 function renderPage(){
+  if (cur !== lastView) {
+    if (lastView !== null) trackPage();
+    lastView = cur;
+    if (cur !== SHOP_PG) { const lp = minPrice(PRODUCTS[cur]); track('ViewContent', lp, [{id: cur, qty: 1, price: lp}]); }
+  }
   $('app').classList.toggle('on-shop', cur === SHOP_PG);
   if (cur === SHOP_PG) return renderShop();
   const p = PRODUCTS[cur], low = minPrice(p), shown = p.show || low, rt = p.rating || {diem: '4.9', luot: '3.5k'};
@@ -1080,7 +1114,9 @@ let view = 'cart';
 let hDepth = 0;
 // Trình duyệt trong Facebook chỉ bật nút ‹ khi địa chỉ đổi → mỗi bước có địa chỉ riêng (?buoc=…), mã sản phẩm sau # giữ nguyên
 function stepUrl(v){ const u = new URL(location.href); if (v) u.searchParams.set('buoc', v === 'checkout' ? (editing ? 'sua-don' : 'dat-hang') : v === 'orders' ? 'don-da-dat' : 'gio-hang'); else u.searchParams.delete('buoc'); return u.pathname + u.search + u.hash; }
-function pushV(v){ try { history.pushState({tt: v, d: hDepth + 1}, '', stepUrl(v)); hDepth++; } catch (e) {} }
+function pushV(v){
+  if (v === 'checkout' && !editing && cart.length) track('InitiateCheckout', totals().total, trackItems(cart));
+  try { history.pushState({tt: v, d: hDepth + 1}, '', stepUrl(v)); hDepth++; } catch (e) {} }
 // tải lại trang khi đang ở bước giỏ hàng → bỏ ?buoc khỏi địa chỉ
 if (new URLSearchParams(location.search).has('buoc')) try { history.replaceState(null, '', stepUrl('')); } catch (e) {}
 function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
@@ -1344,6 +1380,8 @@ async function placeOrder(){
         form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship,
         tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null};
       saveOrders([rec].concat(loadOrders()));
+      // sự kiện quảng cáo đang tối ưu (giống Webcake): giá trị = tổng tiền thật của đơn
+      track('CompleteRegistration', rec.total, trackItems(cart), 'dh' + orderId);
     }
     catch (e) {
       ordering = false; btn.disabled = false; btn.textContent = `Xác nhận đặt hàng · ${vnd(t.total)}`;
