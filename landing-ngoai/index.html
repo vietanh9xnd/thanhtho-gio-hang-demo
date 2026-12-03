@@ -621,7 +621,8 @@ const FREE_SHIP_MIN = 800000, SHIP_FEE = 20000, SHIP_OLD = 40000;
 /* ===== CẤU HÌNH GỬI ĐƠN =====
    WORKER_URL: địa chỉ Cloudflare Worker (ví dụ https://thanhtho-don.xxx.workers.dev).
    Để trống = chế độ demo, không gửi đơn đi đâu. */
-const WORKER_URL = 'https://thanhtho-don.dangvietanh1801.workers.dev';
+// Trên tên miền riêng: Worker gắn ở www.thanhthoclothing.top/api/* (cùng tên miền → nhanh hơn, ít bị chặn); nơi khác dùng workers.dev
+const WORKER_URL = /(^|\.)thanhthoclothing\.top$/.test(location.hostname) ? '/api' : 'https://thanhtho-don.dangvietanh1801.workers.dev';
 const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 // Chuyển khoản trước: cấu hình ở khối <script id="thanh-toan">
 const CK = (() => { try { return JSON.parse(document.getElementById('thanh-toan').textContent) || {}; } catch (e) { return {}; } })();

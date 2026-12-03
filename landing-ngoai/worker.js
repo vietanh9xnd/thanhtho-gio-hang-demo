@@ -79,6 +79,9 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
+    // Worker gắn thêm vào tên miền riêng: www.thanhthoclothing.top/api/* → bỏ "/api", xử lý như địa chỉ workers.dev
+    if (url.pathname.startsWith('/api/')) url.pathname = url.pathname.slice(4);
+
     try {
       if (url.pathname === '/kho' && req.method === 'GET') return reply(await stock(env, url.searchParams.get('sp') || ''));
       if (url.pathname === '/sepay' && req.method === 'POST') { const { status, ...r } = await sepayHook(env, req); return reply(r, status || 200); }
@@ -88,7 +91,7 @@ export default {
         if (!okOrigin) return reply({ ok: false, error: 'Tên miền chưa được phép (ALLOWED_ORIGINS)' }, 403);
         const ip = req.headers.get('CF-Connecting-IP') || '';
         if (!(await allow(env, ip, 'bienlai', crypto.randomUUID(), 10))) return reply({ ok: false, error: 'Bạn gửi nhiều lần quá. Vui lòng nhắn tin cho shop' }, 429);
-        return reply(await receipt(env, await req.json().catch(() => null), url.host));
+        return reply(await receipt(env, await req.json().catch(() => null)));   // link xem ảnh luôn dùng địa chỉ workers.dev
       }
       if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
