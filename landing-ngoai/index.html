@@ -1037,8 +1037,9 @@ function openSheet(code, mode){
 function syncSheet(){
   const p = PRODUCTS[sh.code], v = p.vars.find(x => x.id === sh.varId);
   const info = v ? posInfo(sh.code, sh.varId, sh.color || pageColor[sh.code]) : null;
-  // màu (chỉ khi mẫu mã POS có màu)
-  const cols = info ? info.colors : [];
+  // màu (chỉ khi mẫu mã POS có màu). Chưa đọc được kho POS (đang tải / Worker lỗi) → dùng tạm màu ghi trong trang ("mau"),
+  // để khách vẫn chọn được màu, đơn không bị thiếu màu; lúc gửi đơn trang tự hỏi lại kho để lấy đúng mẫu mã
+  const cols = info ? info.colors : (v ? (p.mau || []).map(m => m.n) : []);
   if (!cols.includes(sh.color)) sh.color = cols.includes(pageColor[sh.code]) ? pageColor[sh.code] : null;
   $('shImg').src = IMG(colorImgs(p, sh.color || pageColor[sh.code])[0]);
   $('shColLbl').hidden = $('shCols').hidden = !cols.length;
