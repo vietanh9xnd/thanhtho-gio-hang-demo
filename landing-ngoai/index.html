@@ -10,10 +10,29 @@
 window.TRACK_ON = /(^|\.)thanhthoclothing\.top$/.test(location.hostname);
 window.FB_PIXELS = ['1535813253781343', '1590887101594116', '29052665121037423', '4038007536488769', '949273767315308'];
 window.TT_PIXELS = ['CI6R323C77UBJAEBQABG', 'CI7D793C77UBJAEBQP20', 'CP5O7PJC77U2JRJDD2C0', 'D4C88QBC77U8LSGFOGQG'];
+// Conversions API: mỗi sự kiện gửi thêm 1 bản qua Worker (/su-kien) cùng mã sự kiện → Facebook gộp, không đếm trùng.
+// Chạy trên tên miền thật; trên pages.dev cũng gửi để thử (Worker chỉ chuyển cho Facebook khi đang cài FB_TEST_CODE).
+window.CAPI_ON = TRACK_ON || /\.pages\.dev$/.test(location.hostname);
+window.CAPI_URL = TRACK_ON ? '/api/su-kien' : 'https://thanhtho-don.dangvietanh1801.workers.dev/su-kien';
+window.evId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+window.fbCookie = n => { try { const m = document.cookie.match('(?:^|; )' + n + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
+// _fbc: cookie pixel đặt khi khách bấm từ quảng cáo; chưa có thì tự tạo từ ?fbclid= lúc mở trang
+window.FBCLID_FBC = (() => { const c = new URLSearchParams(location.search).get('fbclid'); return c ? 'fb.1.' + Date.now() + '.' + c : ''; })();
+window.fbIds = () => ({fbp: fbCookie('_fbp'), fbc: fbCookie('_fbc') || FBCLID_FBC});
+window.capi = function(ev, id, value, items){
+  if (!CAPI_ON) return;
+  let ph = ''; try { ph = (JSON.parse(localStorage.getItem('thanhtho_form_v1')) || {}).phone_number || ''; } catch (e) {}
+  // chờ 1 chút để pixel kịp đặt cookie _fbp ở lần mở trang đầu
+  setTimeout(() => {
+    const body = JSON.stringify(Object.assign({ev, id, value: value || 0, items: items || [], url: location.href.slice(0, 500), ph}, fbIds()));
+    try { if (!(navigator.sendBeacon && navigator.sendBeacon(CAPI_URL, body))) fetch(CAPI_URL, {method: 'POST', body, keepalive: true}).catch(() => {}); } catch (e) {}
+  }, ev === 'PageView' ? 1500 : 0);
+};
+window.PV_FIRST = evId('pv');
 if (TRACK_ON) {
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
   FB_PIXELS.forEach(id => fbq('init', id));
-  fbq('track', 'PageView');
+  fbq('track', 'PageView', {}, {eventID: PV_FIRST});
   !function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=d.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=d.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)}}(window,document,'ttq');
   TT_PIXELS.forEach(id => ttq.load(id));
   ttq.page();
@@ -21,12 +40,15 @@ if (TRACK_ON) {
 // Gửi 1 sự kiện cho mọi pixel. ev: ViewContent / AddToCart / InitiateCheckout / CompleteRegistration (giống tên Webcake đang dùng)
 // items: [{id: 'TT033', qty, price}] · id: mã sự kiện (để sau này Conversions API không đếm trùng)
 window.track = function(ev, value, items, id){
-  if (!TRACK_ON) return;
   items = items || [];
+  // CompleteRegistration do Worker tự gửi lúc tạo đơn (có SĐT, họ tên) → không gửi lại từ trình duyệt
+  if (!id) { id = evId(ev.slice(0, 2).toLowerCase()); capi(ev, id, value, items); }
+  if (!TRACK_ON) return;
   try { fbq('track', ev, {value: value || 0, currency: 'VND', content_type: 'product', content_ids: items.map(i => i.id), num_items: items.reduce((s, i) => s + (i.qty || 1), 0)}, id ? {eventID: id} : undefined); } catch (e) {}
   try { ttq.track(ev, {value: value || 0, currency: 'VND', content_type: 'product', contents: items.map(i => ({content_id: i.id, quantity: i.qty || 1, price: i.price || 0}))}, id ? {event_id: id} : undefined); } catch (e) {}
 };
-window.trackPage = function(){ if (!TRACK_ON) return; try { fbq('track', 'PageView'); } catch (e) {} try { ttq.page(); } catch (e) {} };
+window.trackPage = function(){ const id = evId('pv'); capi('PageView', id); if (!TRACK_ON) return; try { fbq('track', 'PageView', {}, {eventID: id}); } catch (e) {} try { ttq.page(); } catch (e) {} };
+capi('PageView', PV_FIRST);
 </script>
 <style>
 :root{
@@ -1315,7 +1337,7 @@ function readForm(){
 }
 function payload(f){
   return Object.assign({}, f, {
-    session: sessionId(), src: cur, page: location.href.slice(0, 200),
+    session: sessionId(), src: cur, page: location.href.slice(0, 200), ...fbIds(),
     items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, color:i.color||'', parts:i.parts||[], size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
   });
 }

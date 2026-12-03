@@ -22,7 +22,11 @@
  *   EDIT_SECRET      (Secret, tuỳ chọn) khoá ký "mã sửa đơn"; chưa cài thì dùng PANCAKE_API_KEY
  *   BILL_TAG         (Text, tuỳ chọn) tên thẻ POS gắn cho đơn tự ghép theo biên lai, mặc định "Kiểm tra biên lai" (tạo thẻ sẵn trong POS)
  *   SEPAY_KEY        (Secret, tuỳ chọn) API key đặt trong webhook SePay (kiểu xác thực "API Key") → bật xác nhận chuyển khoản tự động
- *  Bindings:  D1 database, tên biến DB   (giữ thông tin khách điền dở trong lúc chờ)
+ *   FB_CAPI_TOKEN    (Secret, tuỳ chọn) mã truy cập Conversions API (Events Manager → pixel → Cài đặt → Tạo mã truy cập).
+ *                              1 mã dùng cho mọi pixel, hoặc JSON {"<pixel id>":"<mã>", …} nếu mỗi pixel 1 mã. Chưa cài thì tắt CAPI.
+ *   FB_PIXELS        (Text, tuỳ chọn) danh sách pixel id cách nhau dấu phẩy, mặc định 5 pixel trong landing
+ *   FB_TEST_CODE     (Text, tuỳ chọn) mã thử ở tab "Test Events" (TEST…) – chỉ cài lúc thử, thử xong XOÁ
+ *  Bindings:  D1 database, tên biến DB  (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
  *
  * Cách chạy:
@@ -93,6 +97,13 @@ export default {
         if (!(await allow(env, ip, 'bienlai', crypto.randomUUID(), 10))) return reply({ ok: false, error: 'Bạn gửi nhiều lần quá. Vui lòng nhắn tin cho shop' }, 429);
         return reply(await receipt(env, await req.json().catch(() => null)));   // link xem ảnh luôn dùng địa chỉ workers.dev
       }
+      // Sự kiện quảng cáo từ landing (PageView, ViewContent, AddToCart, InitiateCheckout) → Facebook Conversions API
+      if (url.pathname === '/su-kien' && req.method === 'POST') {
+        if (!okOrigin) return reply({ ok: false }, 403);
+        const b = await req.json().catch(() => null);
+        if (b && CAPI_BROWSER_EVENTS.includes(b.ev)) ctx.waitUntil(capiSend(env, req, b, null).catch(() => {}));
+        return reply({ ok: true });
+      }
       if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
         if (!env.ADMIN_TOKEN) return reply({ ok: false, error: 'Trang tra cứu đang tắt. Cài biến ADMIN_TOKEN (Secret) rồi mở lại với ?key=<mật khẩu>' }, 403);
         if (!sameText(url.searchParams.get('key') || '', env.ADMIN_TOKEN)) return reply({ ok: false, error: 'Sai hoặc thiếu ?key=' }, 403);
@@ -133,7 +144,13 @@ export default {
       }
       if (!(await allow(env, ip, 'don', crypto.randomUUID(), limit(env.RATE_ORDERS))))
         return reply({ ok: false, error: 'Bạn đã đặt nhiều đơn trong 1 giờ. Vui lòng nhắn tin cho shop để được hỗ trợ' }, 429);
-      return reply(await placeOrder(env, d));
+      const r = await placeOrder(env, d);
+      // đặt xong → gửi CompleteRegistration (giá trị = tổng đơn thật, cùng mã sự kiện "dh<mã>" với pixel trình duyệt → không đếm trùng)
+      if (r && r.ok) ctx.waitUntil(capiSend(env, req, {
+        ev: 'CompleteRegistration', id: 'dh' + r.order_id, value: r.total, url: d.page, fbp: raw.fbp, fbc: raw.fbc,
+        items: d.items.map(i => ({ id: i.code, qty: i.qty, price: i.price }))
+      }, d).catch(() => {}));
+      return reply(r);
     } catch (e) {
       return reply({ ok: false, error: String(e && e.message || e) }, 502);
     }
@@ -845,4 +862,64 @@ async function stock(env, sps) {
     out[sp] = data;
   }
   return { ok: true, sp: out };
+}
+
+/* ---------- Facebook Conversions API: gửi sự kiện từ máy chủ, bù phần pixel trình duyệt bị chặn (iOS, chặn quảng cáo) ----------
+   Cùng event_id với pixel trình duyệt → Facebook tự gộp, không đếm 2 lần. SĐT/họ tên băm SHA-256 trước khi gửi.
+   Chỉ gửi khi trang là tên miền thật (*.thanhthoclothing.top), hoặc đang cài FB_TEST_CODE (thử trên pages.dev). */
+const CAPI_BROWSER_EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout'];
+const FB_PIXELS_DEFAULT = '1535813253781343,1590887101594116,29052665121037423,4038007536488769,949273767315308';
+async function sha256(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function capiTokens(env) {
+  const t = String(env.FB_CAPI_TOKEN || '').trim();
+  if (!t) return null;
+  if (t.startsWith('{')) { try { return JSON.parse(t); } catch (e) { return null; } }
+  return t;
+}
+async function capiSend(env, req, b, order) {
+  const tokens = capiTokens(env);
+  if (!tokens) return;
+  const test = str(env.FB_TEST_CODE, 40);
+  const page = str(b.url, 500);
+  let host = ''; try { host = new URL(page).hostname; } catch (e) {}
+  if (!test && !/(^|\.)thanhthoclothing\.top$/.test(host)) return;
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map(i => ({
+    id: str(i.id, 20), quantity: Math.max(1, parseInt(i.qty, 10) || 1), item_price: Math.max(0, parseInt(i.price, 10) || 0)
+  })).filter(i => i.id);
+  const user = {
+    client_ip_address: req.headers.get('CF-Connecting-IP') || undefined,
+    client_user_agent: req.headers.get('User-Agent') || undefined,
+    country: [await sha256('vn')]
+  };
+  const fbp = str(b.fbp, 120), fbc = str(b.fbc, 300);
+  if (/^fb\.\d\.\d+\.\S+$/.test(fbp)) user.fbp = fbp;
+  if (/^fb\.\d\.\d+\.\S+$/.test(fbc)) user.fbc = fbc;
+  // SĐT: đơn thật lấy từ đơn; sự kiện khác lấy SĐT khách đã điền trước đó (nếu có) → Facebook nhận ra khách tốt hơn
+  let phone = order ? order.phone : str(b.ph, 20).replace(/[\s.\-]/g, '').replace(/^\+?84/, '0');
+  if (PHONE_RE.test(phone)) { const h = await sha256('84' + phone.slice(1)); user.ph = [h]; user.external_id = [h]; }
+  const words = order && order.name ? order.name.toLowerCase().normalize('NFC').split(/\s+/).filter(Boolean) : [];
+  if (words.length) { user.ln = [await sha256(words[0])]; user.fn = [await sha256(words[words.length - 1])]; }
+  const value = Math.max(0, parseInt(b.value, 10) || 0);
+  const event = {
+    event_name: b.ev, event_time: Math.floor(Date.now() / 1000), event_id: str(b.id, 60) || undefined,
+    event_source_url: page || undefined, action_source: 'website', user_data: user,
+    custom_data: b.ev === 'PageView' ? undefined : {
+      value, currency: 'VND', content_type: 'product', content_ids: items.map(i => i.id), contents: items,
+      num_items: items.reduce((s, i) => s + i.quantity, 0)
+    }
+  };
+  const pixels = String(env.FB_PIXELS || FB_PIXELS_DEFAULT).split(',').map(s => s.trim()).filter(Boolean);
+  await Promise.all(pixels.map(async px => {
+    const token = typeof tokens === 'string' ? tokens : tokens[px];
+    if (!token) return;
+    const body = { data: [event] };
+    if (test) body.test_event_code = test;
+    const r = await fetch(`https://graph.facebook.com/v23.0/${px}/events?access_token=${encodeURIComponent(token)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }));
+    if (!r.ok) console.log('CAPI lỗi pixel', px, r.status, (await r.text()).slice(0, 300));
+  }));
 }
