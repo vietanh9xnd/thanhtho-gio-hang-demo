@@ -26,6 +26,10 @@
  *                              1 mã dùng cho mọi pixel, hoặc JSON {"<pixel id>":"<mã>", …} nếu mỗi pixel 1 mã. Chưa cài thì tắt CAPI.
  *   FB_PIXELS        (Text, tuỳ chọn) danh sách pixel id cách nhau dấu phẩy, mặc định 5 pixel trong landing
  *   FB_TEST_CODE     (Text, tuỳ chọn) mã thử ở tab "Test Events" (TEST…) – chỉ cài lúc thử, thử xong XOÁ
+ *   TT_TOKEN         (Secret, tuỳ chọn) mã truy cập TikTok Events API (TikTok Events Manager → pixel → Settings →
+ *                              Events API → Generate Access Token). Chưa cài thì tắt gửi TikTok từ máy chủ.
+ *   TT_PIXELS        (Text, tuỳ chọn) pixel TikTok nhận sự kiện máy chủ, cách nhau dấu phẩy, mặc định CI6R323C77UBJAEBQABG
+ *   TT_TEST_CODE     (Text, tuỳ chọn) mã thử ở tab "Test events" của TikTok (TEST…) – chỉ cài lúc thử, thử xong XOÁ
  *  Bindings:  D1 database, tên biến DB  (giữ thông tin khách điền dở trong lúc chờ)
  *  Trigger events: Cron "* * * * *"      (mỗi phút kiểm tra ai đã quá hạn để tạo đơn nháp)
  *
@@ -101,7 +105,11 @@ export default {
       if (url.pathname === '/su-kien' && req.method === 'POST') {
         if (!okOrigin) return reply({ ok: false }, 403);
         const b = await req.json().catch(() => null);
-        if (b && CAPI_BROWSER_EVENTS.includes(b.ev)) ctx.waitUntil(capiSend(env, req, b, null).catch(() => {}));
+        if (b && CAPI_BROWSER_EVENTS.includes(b.ev)) {
+          ctx.waitUntil(capiSend(env, req, b, null).catch(() => {}));
+          // TikTok: ttq.page() không nhận mã sự kiện → bỏ PageView để khỏi đếm 2 lần
+          if (b.ev !== 'PageView') ctx.waitUntil(ttSend(env, req, b, null).catch(() => {}));
+        }
         return reply({ ok: true });
       }
       if (['/kiem-tra', '/san-pham', '/nguon', '/don', '/thu-giam'].includes(url.pathname)) {
@@ -146,10 +154,12 @@ export default {
         return reply({ ok: false, error: 'Bạn đã đặt nhiều đơn trong 1 giờ. Vui lòng nhắn tin cho shop để được hỗ trợ' }, 429);
       const r = await placeOrder(env, d);
       // đặt xong → gửi CompleteRegistration (giá trị = tổng đơn thật, cùng mã sự kiện "dh<mã>" với pixel trình duyệt → không đếm trùng)
-      if (r && r.ok) ctx.waitUntil(capiSend(env, req, {
-        ev: 'CompleteRegistration', id: 'dh' + r.order_id, value: r.total, url: d.page, fbp: raw.fbp, fbc: raw.fbc,
-        items: d.items.map(i => ({ id: i.code, qty: i.qty, price: i.price }))
-      }, d).catch(() => {}));
+      if (r && r.ok) {
+        const ev = { ev: 'CompleteRegistration', id: 'dh' + r.order_id, value: r.total, url: d.page, fbp: raw.fbp, fbc: raw.fbc,
+          ttp: raw.ttp, ttclid: raw.ttclid, items: d.items.map(i => ({ id: i.code, qty: i.qty, price: i.price })) };
+        ctx.waitUntil(capiSend(env, req, ev, d).catch(() => {}));
+        ctx.waitUntil(ttSend(env, req, ev, d).catch(() => {}));
+      }
       return reply(r);
     } catch (e) {
       return reply({ ok: false, error: String(e && e.message || e) }, 502);
@@ -921,5 +931,41 @@ async function capiSend(env, req, b, order) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }));
     if (!r.ok) console.log('CAPI lỗi pixel', px, r.status, (await r.text()).slice(0, 300));
+  }));
+}
+
+/* ---------- TikTok Events API: giống Conversions API của Facebook, bù phần pixel TikTok trình duyệt bị chặn ----------
+   Cùng event_id với ttq.track trên trình duyệt → TikTok tự gộp. SĐT băm SHA-256 (dạng +84…) trước khi gửi.
+   Chỉ gửi khi trang là tên miền thật (*.thanhthoclothing.top), hoặc đang cài TT_TEST_CODE (thử trên pages.dev). */
+async function ttSend(env, req, b, order) {
+  const token = String(env.TT_TOKEN || '').trim();
+  if (!token) return;
+  const test = str(env.TT_TEST_CODE, 40);
+  const page = str(b.url, 500);
+  let host = ''; try { host = new URL(page).hostname; } catch (e) {}
+  if (!test && !/(^|\.)thanhthoclothing\.top$/.test(host)) return;
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map(i => ({
+    content_id: str(i.id, 20), quantity: Math.max(1, parseInt(i.qty, 10) || 1), price: Math.max(0, parseInt(i.price, 10) || 0)
+  })).filter(i => i.content_id);
+  const user = { ip: req.headers.get('CF-Connecting-IP') || undefined, user_agent: req.headers.get('User-Agent') || undefined };
+  const ttp = str(b.ttp, 120), ttclid = str(b.ttclid, 300);
+  if (ttp) user.ttp = ttp;
+  if (ttclid) user.ttclid = ttclid;
+  const phone = order ? order.phone : str(b.ph, 20).replace(/[\s.\-]/g, '').replace(/^\+?84/, '0');
+  if (PHONE_RE.test(phone)) { const h = await sha256('+84' + phone.slice(1)); user.phone = h; user.external_id = h; }
+  const event = {
+    event: b.ev, event_time: Math.floor(Date.now() / 1000), event_id: str(b.id, 60) || undefined,
+    user, page: { url: page || undefined },
+    properties: { value: Math.max(0, parseInt(b.value, 10) || 0), currency: 'VND', content_type: 'product', contents: items }
+  };
+  const pixels = String(env.TT_PIXELS || 'CI6R323C77UBJAEBQABG').split(',').map(s => s.trim()).filter(Boolean);
+  await Promise.all(pixels.map(async px => {
+    const body = { event_source: 'web', event_source_id: px, data: [event] };
+    if (test) body.test_event_code = test;
+    const r = await fetch('https://business-api.tiktok.com/open_api/v1.3/event/track/', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Access-Token': token }, body: JSON.stringify(body)
+    }).catch(e => ({ ok: false, status: 0, json: async () => ({ message: String(e) }) }));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.code !== 0) console.log('TikTok Events API lỗi pixel', px, r.status, JSON.stringify(j).slice(0, 300));
   }));
 }

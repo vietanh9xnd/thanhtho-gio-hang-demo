@@ -18,7 +18,11 @@ window.evId = p => p + Date.now().toString(36) + Math.random().toString(36).slic
 window.fbCookie = n => { try { const m = document.cookie.match('(?:^|; )' + n + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
 // _fbc: cookie pixel đặt khi khách bấm từ quảng cáo; chưa có thì tự tạo từ ?fbclid= lúc mở trang
 window.FBCLID_FBC = (() => { const c = new URLSearchParams(location.search).get('fbclid'); return c ? 'fb.1.' + Date.now() + '.' + c : ''; })();
-window.fbIds = () => ({fbp: fbCookie('_fbp'), fbc: fbCookie('_fbc') || FBCLID_FBC});
+// TikTok: ttclid có trên link khi khách bấm quảng cáo → giữ 7 ngày (khách quay lại đặt sau vẫn gắn được); _ttp = cookie pixel TikTok
+window.TTCLID = (() => { const k = 'thanhtho_ttclid', c = new URLSearchParams(location.search).get('ttclid');
+  try { if (c) { localStorage.setItem(k, JSON.stringify({c, t: Date.now()})); return c; }
+    const o = JSON.parse(localStorage.getItem(k)); return o && Date.now() - o.t < 7 * 864e5 ? o.c : ''; } catch (e) { return c || ''; } })();
+window.fbIds = () => ({fbp: fbCookie('_fbp'), fbc: fbCookie('_fbc') || FBCLID_FBC, ttp: fbCookie('_ttp'), ttclid: TTCLID});
 window.capi = function(ev, id, value, items){
   if (!CAPI_ON) return;
   let ph = ''; try { ph = (JSON.parse(localStorage.getItem('thanhtho_form_v1')) || {}).phone_number || ''; } catch (e) {}
