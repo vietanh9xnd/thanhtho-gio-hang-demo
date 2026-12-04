@@ -336,6 +336,12 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
   .sheet #shVars .fs{display:block}
   .sheet #shVars .fs i{display:none}
 }}
+/* Android từ 370px: "giá · miễn ship" 1 dòng như iPhone (chữ giá nhỏ lại chút) → 3 ô đều 2 dòng, không lệch */
+@supports not (font:-apple-system-body){@media (min-width:370px) and (max-width:440px){
+  .sheet #shVars .fs{display:inline}
+  .sheet #shVars .fs i{display:inline}
+  .sheet #shVars .chip small{font-size:10px;letter-spacing:-.2px}
+}}
 /* thanh nút dưới: màn hẹp / chữ to → thu nhỏ chữ + biểu tượng, không tràn */
 @media (max-width:380px){
   .bar{gap:6px;padding-left:8px;padding-right:8px}
