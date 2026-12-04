@@ -501,7 +501,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pb-agrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
 .pb-app{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 1px 6px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#333;font-size:10px;line-height:1.2;text-align:center;text-decoration:none;min-width:0}
 .pb-app img{width:32px;height:32px;border-radius:8px;object-fit:cover;background:#f3f3f3}
-.pb-app[data-app="tcb"] img{transform:scale(1.5)}          /* logo Techcombank có nhiều khoảng trắng → phóng to */
+.pb-app[data-app="tcb"] img{transform:scale(1.5);clip-path:inset(16.7% round 5px)}   /* logo Techcombank nhiều khoảng trắng → cắt viền rồi phóng to, vẫn đúng ô 32px */
 .pb-app span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .pb-saveqr{display:block;width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--brand);background:#fff;color:var(--brand);font-size:14px;font-weight:600;text-align:center}
 .pb-saveqr:active{background:#fff3ef}
