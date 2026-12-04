@@ -1113,6 +1113,12 @@ async function fillParts(list){
 let sh = {code:null, mode:'add', varId:null, size:null, color:null, qty:1};
 // Ô phân loại giống iPhone trên mọi máy: tên 1 dòng, "giá · miễn ship" 1 dòng. Không vừa (chữ Android rộng hơn, máy đặt cỡ chữ to)
 // → thu nhỏ chữ cả 3 ô cùng lúc từng chút tới khi vừa; nhỏ quá 10px vẫn không vừa (tên rất dài) → trả về kiểu cũ (xuống dòng trong ô).
+// chữ trong ô (kể cả khoảng đệm 2 bên) có lọt trong ô không
+const fitsChip = c => {
+  const r = document.createRange(); r.selectNodeContents(c);
+  const cs = getComputedStyle(c), px = k => parseFloat(cs[k]) || 0;
+  return r.getBoundingClientRect().width + px('paddingLeft') + px('paddingRight') + px('borderLeftWidth') + px('borderRightWidth') <= c.getBoundingClientRect().width + .5;
+};
 function fitVars(tries = 0){
   const box = $('shVars'); if (!box || box.querySelector('.m2-hint')) return;
   const chips = [...box.querySelectorAll('.chip')]; if (chips.length < 2) return;
@@ -1122,7 +1128,7 @@ function fitVars(tries = 0){
   const base = parseFloat(getComputedStyle(chips[0]).fontSize), sm = chips[0].querySelector('small'), r = sm ? parseFloat(getComputedStyle(sm).fontSize) / base : 1;
   for (let f = base; f >= 10; f -= .25) {
     set(f, r);
-    if (box.scrollWidth <= box.clientWidth + 1 && chips.every(c => c.scrollWidth <= c.clientWidth + 1)) return;
+    if (box.scrollWidth <= box.clientWidth + 1 && chips.every(fitsChip)) return;
   }
   set(0); box.classList.remove('fit');
 }
