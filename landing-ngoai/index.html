@@ -305,6 +305,17 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
 .sheet .sh-top #shSel{font-size:14px;font-weight:700;color:var(--ink);margin-top:2px}
 .sheet .sh-top > div{padding-right:18px}
 .sheet .sh-top .pr-line{column-gap:6px}
+/* Android (màn 360px, chữ Roboto rộng hơn iPhone): giá khoảng thu nhỏ theo màn để "-30%" không rớt dòng;
+   phân loại (tối đa 3) luôn 1 hàng; chật quá thì tên xuống dòng TRONG ô thay vì đẩy ô sang hàng mới */
+.sheet .sh-top .price.rng{font-size:clamp(14px,4.6vw,18px)}
+.sheet .sh-top .pr-line{flex-wrap:nowrap;white-space:nowrap}
+.sheet #shVars:not(:has(.m2-hint)){display:grid;grid-auto-flow:column;grid-auto-columns:auto;justify-content:start}
+.sheet #shVars .chip{min-width:0}
+@media (max-width:400px){
+  .sheet #shVars:not(:has(.m2-hint)){gap:5px}
+  .sheet #shVars .chip{padding:4px 5px;font-size:12px}
+  .sheet #shVars .chip small{font-size:10px}
+}
 .sheet .sh-body{padding:8px 14px 6px}
 .sheet .chips{margin-bottom:8px}
 .sheet .chip{padding:4px 9px}
