@@ -505,6 +505,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pb-app span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .pb-saveqr{display:block;width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--brand);background:#fff;color:var(--brand);font-size:14px;font-weight:600;text-align:center}
 .pb-saveqr:active{background:#fff3ef}
+.pb-agh{grid-column:1/-1;margin-top:6px;font-size:11.5px;font-weight:600;color:#666}
 .pb-more{grid-column:1/-1;padding:8px;border:1px dashed var(--line);border-radius:8px;background:#fafafa;font-size:12.5px;color:#444}
 .pb-ahint{margin-top:10px;padding:10px;border-radius:8px;background:#f3f7ff;color:#24406e;font-size:12.5px;line-height:1.5}
 .pb-ahint .row{display:flex;gap:8px;margin-top:8px}
@@ -1479,11 +1480,17 @@ const bankIcon = id => `https://cdn.vietqr.io/bank-app-icon/${id}-${IS_IOS ? 'io
 const bankLogo = id => `https://cdn.vietqr.io/img/${({'vib-2': 'VIB', lpb: 'LPBANK'})[id] || id.toUpperCase()}.png`;
 // App VietQR chưa có (thêm vào cuối "Ngân hàng khác"): [id, tên, gói Android, logo]. Android mở bằng LAUNCHER theo gói;
 // iPhone không có scheme chắc chắn → không chuyển trang, chỉ hướng dẫn mở app thủ công rồi quét ảnh QR đã lưu.
+// [id, tên, gói Android, logo (mã ảnh VietQR hoặc link ảnh), 'vi' = ví điện tử] – gói Android + mã App Store tra 04/12/2026, đúng nhà phát hành.
 const BANK_EXTRA = [['x-stb','Sacombank Pay','com.sacombank.ewallet','SACOMBANK'],['x-msb','MSB mBank','vn.com.msb.smartBanking','MSB'],
-  ['x-bab','Bắc Á Bank','com.bab.retailUAT','BAB'],['x-momo','MoMo','com.mservice.momotransfer','momo'],['x-zlp','ZaloPay','vn.com.vng.zalopay','ZALOPAY']];
+  ['x-bab','Bắc Á Bank','com.bab.retailUAT','BAB'],['x-vikki','Vikki','com.finx.vikki','DOB'],['x-hsbc','HSBC','vn.hsbc.hsbcvietnam','HSBC'],
+  ['x-uob','UOB TMRW','com.uob.mightyvn','UOB'],['x-scvn','SC Mobile','com.sc.mobilebanking.vn','SCVN'],['x-pgb','PGBank','pgbankApp.pgbank.com.vn','PGB'],
+  ['x-gpb','GPBank','com.gpbank.app','GPB'],['x-tnex','TNEX','vn.tnex.consumer','TNEX'],['x-lio','Liobank','com.ocb.liobank','https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3c/2c/6f/3c2c6f66-ad33-a70f-cb6b-54ec21590413/AppIconLiobank-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg'],
+  ['x-momo','MoMo','com.mservice.momotransfer','momo','vi'],['x-zlp','ZaloPay','vn.com.vng.zalopay','ZALOPAY','vi'],
+  ['x-vtm','Viettel Money','com.bplus.vtpay','VTLMONEY','vi'],['x-vnpt','VNPT Money','vnptpay.vnptmedia.vnpt.com.vnptpay','VNPTMONEY','vi'],
+  ['x-spp','ShopeePay','com.beeasy.toppay','https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/ea/1e/25ea1ece-7934-4dc5-6512-6240b5837a7a/AppIcon-1x_U007ephone-0-1-0-85-220-0.png/100x100bb.jpg','vi']];
 const EXTRA = Object.fromEntries(BANK_EXTRA.map(b => [b[0], b]));
 const bankBtn = ([id, n]) => EXTRA[id]
-  ? `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="https://cdn.vietqr.io/img/${EXTRA[id][3]}.png" alt="" loading="lazy" style="object-fit:contain"><span>${esc(n)}</span></a>`
+  ? `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${/^https:/.test(EXTRA[id][3]) ? EXTRA[id][3] : 'https://cdn.vietqr.io/img/' + EXTRA[id][3] + '.png'}" alt="" loading="lazy" style="object-fit:contain"><span>${esc(n)}</span></a>`
   : `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${bankLogo(id)}';this.style.objectFit='contain'"><span>${esc(n)}</span></a>`;
 function bankApps(){
   if (!IS_PHONE) return '';
@@ -1510,7 +1517,9 @@ const APPSTORE = {icb:689963454,bidv:1061867449,acb:950141024,ocb:6472261202,mb:
   shb:1661457183,lpb:6754912208,seab:846407152,scb:954973621,cake:1551907051,hdb:1461658565,vba:935944952,tpb:450464147,timo:1521230347,shbvn:1071033810,
   abb:6636532294,pvcb:6467857410,eib:1571427361,wvn:1501785125,cimb:1318127958,ncb:1465217154,mbv:6742386787,sgicb:1481832587,bvb:1504422967,
   'acb-biz':1555676479,klb:1562823941,pbvn:1573736472,coopbank:1578445811,vab:6746633957,nab:1456997296,
-  'x-stb':1436283663,'x-msb':436134873,'x-bab':1441408786,'x-momo':918751511,'x-zlp':1112407590};
+  'x-stb':1436283663,'x-msb':436134873,'x-bab':1441408786,'x-momo':918751511,'x-zlp':1112407590,
+  'x-vikki':6471952024,'x-hsbc':1472163155,'x-uob':1174327324,'x-scvn':1146741999,'x-pgb':1537765475,'x-gpb':6751484847,'x-tnex':1527220699,
+  'x-lio':6444787281,'x-vtm':1344204781,'x-vnpt':1294940479,'x-spp':1032301823};
 const appStore = app => APPSTORE[app] ? 'https://apps.apple.com/vn/app/id' + APPSTORE[app] : '';
 const bankLink = app => {
   // iPhone: luôn qua App Store (nút "Mở"/"Nhận") – gọi scheme khi chưa cài app thì Safari báo "địa chỉ không hợp lệ"
@@ -1546,7 +1555,8 @@ document.addEventListener('click', async e => {
     try {
       const r = await fetch(`https://api.vietqr.io/v2/${IS_IOS ? 'ios' : 'android'}-app-deeplinks`).then(x => x.json());
       const have = new Set(BANK_TOP.map(b => b[0]).concat('vib')), seen = new Set();   // 'vib' = app MyVIB cũ, đã có VIB (vib-2) ở trên
-      more.insertAdjacentHTML('beforebegin', (r.apps || []).filter(a => !have.has(a.appId) && !seen.has(a.appName) && seen.add(a.appName)).map(a => bankBtn([a.appId, a.appName.replace(/\s*(Mobile Banking|SmartBanking|Digibank|Digital|Banking|Mobile|iPay)\b.*$/i, '') || a.appName, a.autofill])).join('') + BANK_EXTRA.map(bankBtn).join(''));
+      more.insertAdjacentHTML('beforebegin', '<div class="pb-agh">Ngân hàng khác</div>' + (r.apps || []).filter(a => !have.has(a.appId) && !seen.has(a.appName) && seen.add(a.appName)).map(a => bankBtn([a.appId, a.appName.replace(/\s*(Mobile Banking|SmartBanking|Digibank|Digital|Banking|Mobile|iPay)\b.*$/i, '') || a.appName, a.autofill])).join('') + BANK_EXTRA.filter(x => !x[4]).map(bankBtn).join('')
+        + '<div class="pb-agh">Ví điện tử</div>' + BANK_EXTRA.filter(x => x[4]).map(bankBtn).join(''));
       more.remove();
     } catch (err) { more.textContent = 'Chưa tải được – thử lại'; }
     return;
