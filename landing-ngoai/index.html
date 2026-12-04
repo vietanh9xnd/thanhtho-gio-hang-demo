@@ -1467,7 +1467,7 @@ async function placeOrder(){
 }
 
 /* ===== MỞ NHANH APP NGÂN HÀNG (dịch vụ dl.vietqr.io, miễn phí) – chỉ hiện trên điện thoại =====
-   af: 1 = app tự điền sẵn số TK + số tiền + nội dung; 0 = chỉ mở app (giới hạn của ngân hàng) → gợi ý lưu ảnh QR rồi quét từ thư viện.
+   Link chỉ MỞ app (không ngân hàng nào nhận số TK/tiền qua link) → khách lưu ảnh QR rồi quét từ thư viện trong app.
    Danh sách đầy đủ lấy từ api.vietqr.io khi khách bấm "Ngân hàng khác". */
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const IS_PHONE = IS_IOS || /Android/i.test(navigator.userAgent);
