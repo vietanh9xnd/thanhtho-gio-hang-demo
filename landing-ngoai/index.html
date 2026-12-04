@@ -657,8 +657,9 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 const PRODUCTS = JSON.parse(document.getElementById('san-pham').textContent);
 // "an": true = tạm ẩn (hết hàng): không hiện ở cửa hàng / gợi ý, link #MÃ chuyển sang SP khác, bỏ khỏi giỏ đã lưu
 const SHOWN = Object.keys(PRODUCTS).filter(c => !PRODUCTS[c].an);
-// Ảnh SP nằm ngay trên trang (img/): bản lớn 840px cho ảnh chính, bản nhỏ 480px (-n) cho ảnh thu nhỏ (giỏ, gợi ý, cửa hàng)
-const IMG = (p, big) => /^img\/.*-\d\d\.webp$/.test(p) ? (big ? p : p.replace(/\.webp$/, '-n.webp')) : /^(https?:|img\/)/.test(p) ? p :'https://content.pancake.vn/web-media-264/fwebp80/' + p;
+// Ảnh SP nằm ngay trên trang (img/): "img/tt033-01.webp" trong dữ liệu là tên gốc, file thật gồm
+// -l = bản lớn 1080px cho ảnh chính, -n = bản nhỏ 480px cho ảnh thu nhỏ (giỏ, gợi ý, cửa hàng)
+const IMG = (p, big) => /^img\/.*-\d\d\.webp$/.test(p) ? p.replace(/\.webp$/, big ? '-l.webp' : '-n.webp') : /^(https?:|img\/)/.test(p) ? p :'https://content.pancake.vn/web-media-264/fwebp80/' + p;
 // ảnh theo màu: "mau" = [{n:'ĐEN', imgs:[…]}, …]; không có màu đó thì dùng màu đầu tiên / imgs chung
 const colorImgs = (p, c) => { const m = c && (p.mau || []).find(x => x.n === c); return m ? m.imgs : (p.mau ? p.mau[0].imgs : p.imgs); };
 const pageColor = {};                 // màu đang xem trên trang của từng mã
