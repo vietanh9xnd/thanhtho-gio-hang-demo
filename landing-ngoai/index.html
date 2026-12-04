@@ -1132,7 +1132,10 @@ function fitVars(tries = 0){
   }
   set(0); box.classList.remove('fit');
 }
-window.addEventListener('resize', () => { if ($('sheet').classList.contains('on')) fitVars(); });
+// đo lại khi xoay màn / đổi cỡ, và khi phông Inter tải xong (mở bảng lúc phông chưa tải → đã đo theo phông tạm)
+const refit = () => { try { if ($('sheet').classList.contains('on')) fitVars(); } catch (e) {} };
+window.addEventListener('resize', refit);
+try { document.fonts.ready.then(refit); document.fonts.addEventListener('loadingdone', refit); } catch (e) {}
 function openSheet(code, mode){
   const p = PRODUCTS[code];
   sh = {code, mode, varId: p.vars.length === 1 ? p.vars[0].id : null, size:null, color: pageColor[code] || (p.mau ? p.mau[0].n : null), qty:1};
@@ -1146,7 +1149,7 @@ function openSheet(code, mode){
   $('shErr').textContent = '';
   syncSheet(); renderPicked();
   $('ov').classList.add('on'); $('sheet').classList.add('on');
-  fitVars();
+  try { fitVars(); } catch (e) {}                                   // lỗi đo (máy lạ) không được chặn phần dưới (tải kho)
   loadKho(code).then(() => { if (sh.code === code) syncSheet(); });
 }
 function syncSheet(){
