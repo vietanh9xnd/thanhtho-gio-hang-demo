@@ -315,13 +315,17 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
    phân loại (tối đa 3) luôn 1 hàng; chật quá thì tên xuống dòng TRONG ô thay vì đẩy ô sang hàng mới */
 .sheet .sh-top .price.rng{font-size:clamp(14px,4.6vw,18px)}
 .sheet .sh-top .pr-line{flex-wrap:nowrap;white-space:nowrap}
-/* 3 ô RỘNG BẰNG NHAU, cao bằng nhau (Android chữ to/cài cỡ chữ lớn vẫn gọn); "770.000đ" và "miễn ship" không bị cắt giữa chữ */
-.sheet #shVars:not(:has(.m2-hint)){display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+/* 3 ô 1 hàng, cao bằng nhau, rộng theo chữ (chật thì co đều); màn hẹp: "miễn ship" xuống dòng riêng để tên SP không phải xuống dòng */
+.sheet #shVars:not(:has(.m2-hint)){display:grid;grid-auto-flow:column;grid-auto-columns:auto;justify-content:stretch;gap:6px}
 .sheet #shVars .chip{min-width:0;display:flex;flex-direction:column;justify-content:flex-start}
 .sheet #shVars .chip small span{white-space:nowrap}
+.sheet #shVars .fs i{font-style:normal}
 @media (max-width:400px){
-  .sheet #shVars .chip{padding:4px 6px;font-size:12px}
+  .sheet #shVars:not(:has(.m2-hint)){gap:5px}
+  .sheet #shVars .chip{padding:4px 6px;font-size:12px;letter-spacing:-.15px}
   .sheet #shVars .chip small{font-size:10.5px}
+  .sheet #shVars .fs{display:block}
+  .sheet #shVars .fs i{display:none}
   .sheet #shSizes .chip{font-size:clamp(10px,3.2vw,12px)}
 }
 /* thanh nút dưới: màn hẹp / chữ to → thu nhỏ chữ + biểu tượng, không tràn */
@@ -1099,7 +1103,7 @@ function openSheet(code, mode){
   const p = PRODUCTS[code];
   sh = {code, mode, varId: p.vars.length === 1 ? p.vars[0].id : null, size:null, color: pageColor[code] || (p.mau ? p.mau[0].n : null), qty:1};
   $('shImg').src = IMG(colorImgs(p, sh.color || pageColor[sh.code])[0]);
-  $('shVars').innerHTML = p.vars.map(v => `<button class="chip" data-v="${v.id}">${esc(v.n)}<small><span>${vnd(v.p)}</span>${v.free?' · <span>miễn ship</span>':''}</small></button>`).join('') +
+  $('shVars').innerHTML = p.vars.map(v => `<button class="chip" data-v="${v.id}">${esc(v.n)}<small><span>${vnd(v.p)}</span>${v.free?'<span class="fs"><i> · </i>miễn ship</span>':''}</small></button>`).join('') +
     (p.mua2 ? `<div class="m2-hint">🎁 Mua 2 set chỉ <b>${vnd(p.mua2)}</b> + miễn ship (khác size/màu vẫn được)</div>` : '');
   $('shSizes').innerHTML = SIZES.map(s => `<button class="chip" data-s="${s}">${s}</button>`).join('');
   $('shVars').querySelectorAll('.chip').forEach(b => b.onclick = () => { sh.varId = b.dataset.v; syncSheet(); });
