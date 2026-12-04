@@ -1486,7 +1486,7 @@ const bankLink = (app, el) => {
 const copyText = v => { try { navigator.clipboard.writeText(v).catch(() => {}); } catch (e) {} };
 // lưu ảnh QR (ảnh gốc là SVG → vẽ ra PNG để lưu được vào thư viện ảnh); điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
 async function saveQr(el){
-  const src = el.querySelector('.pb-qr').src;
+  const src = el.querySelector('.pb-qr').src.replace(/compact2\.png/, 'compact2.svg');   // .png chuyển hướng sang .svg (bước chuyển không cho vẽ ra canvas)
   const img = new Image(); img.crossOrigin = 'anonymous';
   await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
   const w = 720, h = Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)) || w;
@@ -1502,8 +1502,8 @@ document.addEventListener('click', async e => {
     more.textContent = 'Đang tải danh sách…';
     try {
       const r = await fetch(`https://api.vietqr.io/v2/${IS_IOS ? 'ios' : 'android'}-app-deeplinks`).then(x => x.json());
-      const have = new Set(BANK_TOP.map(b => b[0]));
-      more.insertAdjacentHTML('beforebegin', (r.apps || []).filter(a => !have.has(a.appId)).map(a => bankBtn([a.appId, a.appName.replace(/\s*(Mobile Banking|SmartBanking|Digibank|Digital|Banking|Mobile|iPay)\b.*$/i, '') || a.appName, a.autofill])).join(''));
+      const have = new Set(BANK_TOP.map(b => b[0])), seen = new Set();
+      more.insertAdjacentHTML('beforebegin', (r.apps || []).filter(a => !have.has(a.appId) && !seen.has(a.appName) && seen.add(a.appName)).map(a => bankBtn([a.appId, a.appName.replace(/\s*(Mobile Banking|SmartBanking|Digibank|Digital|Banking|Mobile|iPay)\b.*$/i, '') || a.appName, a.autofill])).join(''));
       more.remove();
     } catch (err) { more.textContent = 'Chưa tải được – thử lại'; }
     return;
