@@ -1533,13 +1533,23 @@ const bankLink = app => {
   return 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(app);              // app mới chưa có trong bảng → trang trung gian
 };
 const copyText = v => { try { navigator.clipboard.writeText(v).catch(() => {}); } catch (e) {} };
-// lưu ảnh QR (ảnh gốc là SVG → vẽ ra PNG để lưu được vào thư viện ảnh); điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
-async function saveQr(el){
-  const src = el.querySelector('.pb-qr').src.replace(/compact2\.png/, 'compact2.svg');   // .png chuyển hướng sang .svg (bước chuyển không cho vẽ ra canvas)
+// Ảnh QR VietQR thật ra là SVG (link .png tự chuyển sang .svg) → điện thoại giữ tay "Lưu ảnh" không lưu được vào thư viện.
+// Vẽ lại ra PNG: dùng cho nút Lưu ảnh QR, và thay luôn ảnh trên trang (qrPng) để giữ tay lưu được bình thường.
+async function qrCanvas(url){
   const img = new Image(); img.crossOrigin = 'anonymous';
-  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url.replace(/compact2\.png/, 'compact2.svg'); });   // bước chuyển .png→.svg không cho vẽ ra canvas
   const w = 720, h = Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)) || w;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  return c;
+}
+function qrPng(img){
+  if (img.src.startsWith('data:')) return;
+  const u = img.dataset.src;
+  qrCanvas(u).then(c => { if (img.dataset.src === u) img.src = c.toDataURL('image/png'); }).catch(() => {});   // lỗi thì để nguyên ảnh SVG
+}
+// lưu ảnh QR; điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
+async function saveQr(el){
+  const c = await qrCanvas(el.querySelector('.pb-qr').dataset.src);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], `QR-${el.dataset.nd || 'chuyen-khoan'}.png`, {type: 'image/png'});
   // iPhone: web không tự lưu vào Ảnh được → bảng chia sẻ (khách chọn "Lưu hình ảnh"). Android Chrome: tải thẳng (vào Tải xuống, hiện trong Thư viện).
@@ -1596,7 +1606,7 @@ function payBox(o){
   const nd = o.ck.noi_dung, tien = o.ck.so_tien;
   const cp = (v, label) => `<button type="button" class="pb-cp" data-copy="${esc(v)}">${label}</button>`;
   return `<div class="pbox" data-pst="${esc(o.id)}" data-nd="${esc(nd)}">
-    <img class="pb-qr" src="${qrUrl(tien, nd)}" alt="Mã QR chuyển khoản" loading="lazy">
+    <img class="pb-qr" src="${qrUrl(tien, nd)}" data-src="${qrUrl(tien, nd)}" onload="qrPng(this)" alt="Mã QR chuyển khoản" loading="lazy">
     <div class="pb-rows">
       <div><span>Ngân hàng</span><b>${esc(CK.ngan_hang)}</b></div>
       <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Sao chép')}</div>
@@ -1685,7 +1695,7 @@ function payWatch(box){
         } else if (r.trang_thai === 'thieu') {
           // chuyển thiếu → mã QR mới đúng số tiền còn thiếu (cùng nội dung)
           const left = r.can - r.da, qr = el.querySelector('.pb-qr'), url = qrUrl(left, o.ck.noi_dung), amt = el.querySelector('.pb-amt');
-          if (qr && qr.getAttribute('src') !== url) qr.src = url;
+          if (qr && qr.dataset.src !== url) { qr.dataset.src = url; qr.src = url; }
           if (amt) { amt.querySelector('span').textContent = 'Còn thiếu'; amt.querySelector('.pb-money').textContent = vnd(left); amt.querySelector('.pb-cp').dataset.copy = left; }
           const bt = el.querySelector('.pb-bl-tien'); if (bt && document.activeElement !== bt && !bt.dataset.set) { bt.value = left; bt.dataset.set = 1; }
           el.querySelector('.pb-st').innerHTML = `<span>⚠ Shop mới nhận ${vnd(r.da)} / ${vnd(r.can)}. Bạn quét <b>mã QR mới</b> ở trên để chuyển thêm <b>${vnd(left)}</b> (cùng nội dung), hoặc nhắn tin cho shop nhé.</span>`;
