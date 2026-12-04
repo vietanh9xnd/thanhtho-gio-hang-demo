@@ -1249,6 +1249,12 @@ function closeCart(){
   $('cart').classList.remove('on'); if (view === 'done') view = 'cart';
   if (hDepth > 0) { const n = hDepth; hDepth = 0; history.go(-n); }
 }
+// "+ Thêm sản phẩm khác": đóng giỏ, chờ lùi lịch sử xong rồi mở trang cửa hàng
+function addMore(){
+  const n = hDepth; closeCart(); if (!n) return go(SHOP_PG);
+  let ok = false; const f = () => { if (ok) return; ok = true; window.removeEventListener('popstate', f); setTimeout(() => go(SHOP_PG), 0); };
+  window.addEventListener('popstate', f); setTimeout(f, 600);
+}
 // Nút ‹ › của trình duyệt: hiện đúng màn ghi trong lịch sử (lùi và tiến đều được)
 window.addEventListener('popstate', e => {
   syncProduct();
@@ -1324,7 +1330,7 @@ function renderCart(){
     $('cTitle').textContent = 'Sửa đơn #' + editing.id;
     body.innerHTML = `<div class="edit-bar" id="edBar"></div><div class="empty"><p>Đơn cần ít nhất 1 sản phẩm</p></div><button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm</button><button class="ed-cancel" id="edCancel">Huỷ sửa đơn</button>`;
     sum.innerHTML = ''; sum.style.display = 'none';
-    $('edAdd').onclick = closeCart; $('edCancel').onclick = cancelEdit;
+    $('edAdd').onclick = addMore; $('edCancel').onclick = cancelEdit;
     editTick(); ordTick = setInterval(editTick, 1000);
     return;
   }
@@ -1350,10 +1356,11 @@ function renderCart(){
           </div>
         </div>
         <button class="rm" data-rm="${idx}">Xoá</button>
-      </div>`; }).join('') + (editing ? '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>' : '');
+      </div>`; }).join('') + '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>';
     sum.innerHTML = sumHtml(t, editing ? `<button class="btn" id="toCheckout">Tiếp tục cập nhật đơn</button><button class="ed-cancel" id="edCancel">Huỷ sửa đơn</button>`
                                        : `<button class="btn" id="toCheckout">Đặt hàng</button>`);
-    if (editing) { $('edAdd').onclick = closeCart; $('edCancel').onclick = cancelEdit; editTick(); ordTick = setInterval(editTick, 1000); }
+    $('edAdd').onclick = addMore;
+    if (editing) { $('edCancel').onclick = cancelEdit; editTick(); ordTick = setInterval(editTick, 1000); }
     body.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { cart[b.dataset.dec].qty--; save(); renderCart(); });
     body.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => { cart[b.dataset.inc].qty++; save(); renderCart(); });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.rm, 1); save(); renderCart(); });
@@ -1379,9 +1386,9 @@ function renderCart(){
     // đổi cách thanh toán → tính lại tổng tiền (không vẽ lại cả form)
     body.querySelectorAll('input[name="tt"]').forEach(r => r.onchange = () => {
       body.querySelectorAll('.po').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); saveForm(); coSum(); });
-    if (editing) { editTick(); ordTick = setInterval(editTick, 1000);
-      body.insertAdjacentHTML('beforeend', '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>');
-      $('edAdd').onclick = () => { saveForm(); closeCart(); }; }
+    if (editing) { editTick(); ordTick = setInterval(editTick, 1000); }
+    body.insertAdjacentHTML('beforeend', '<button class="btn ghost ed-add" id="edAdd">+ Thêm sản phẩm khác</button>');
+    $('edAdd').onclick = () => { saveForm(); addMore(); };
     $('coForm').oninput = () => { saveForm(); queueDraft(1500); };
     $('coForm').addEventListener('change', () => queueDraft(300));
     fillAddr(d);
