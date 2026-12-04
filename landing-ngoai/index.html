@@ -453,6 +453,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .cb-list button{display:block;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid #f2f2f2;font-size:13.5px}
 .cb-list button:last-child{border-bottom:0}
 .cb-list button.on,.cb-list button:active{background:var(--brand-soft);color:var(--brand)}
+.cb-list button small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
 .cb-list .none{padding:10px 12px;color:var(--muted);font-size:13px}
 .fld select{width:100%;min-width:0;border:1px solid #ddd;border-radius:4px;padding:10px 26px 10px 10px;outline:none;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/14px}
 .fld select:focus{border-color:var(--brand)}
@@ -1364,7 +1365,7 @@ function renderCart(){
         <h3>Địa chỉ nhận hàng</h3>
         <div class="fld" id="fN"><input name="full_name" placeholder="Họ và tên" value="${esc(d.full_name||'')}"><div class="msg">Vui lòng nhập họ tên</div></div>
         <div class="fld" id="fP"><input name="phone_number" type="tel" placeholder="Số điện thoại" value="${esc(d.phone_number||'')}"><div class="msg">Số điện thoại không hợp lệ</div></div>
-        <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><select name="province" id="sProv" required aria-label="Tỉnh / Thành phố"><option value="">Tỉnh / Thành phố</option></select><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
+        <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><div class="cb unset" id="pBox"><input id="pQ" placeholder="Gõ tìm tỉnh / thành" autocomplete="off" aria-label="Tỉnh / Thành phố"><input type="hidden" name="province" id="sProv"></div><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="pList" hidden></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
         <div class="fld" id="fA"><input name="address" placeholder="Số nhà, tên đường / thôn, xóm" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập số nhà, tên đường / thôn, xóm</div></div>
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
         ${payOptHtml(d.tt === 'ck' ? 'ck' : 'cod')}
@@ -1395,36 +1396,56 @@ let DVHC = null;
 function loadDvhc(){ return DVHC || (DVHC = fetch('dvhc.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { DVHC = null; throw e; })); }
 function addrOk(){ const fr = $('fR'); return !fr || fr.hidden || !!($('sProv').value && $('sWard').value); }
 function vnKey(t){ return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase(); }
+// tỉnh cũ (trước 7/2025) → tỉnh mới, để khách gõ tên cũ vẫn ra
+const P_CU = {'Tuyên Quang':'Hà Giang','Lào Cai':'Yên Bái','Thái Nguyên':'Bắc Kạn','Phú Thọ':'Vĩnh Phúc, Hoà Bình','Bắc Ninh':'Bắc Giang',
+  'Hưng Yên':'Thái Bình','Hải Phòng':'Hải Dương','Ninh Bình':'Hà Nam, Nam Định','Quảng Trị':'Quảng Bình','Đà Nẵng':'Quảng Nam',
+  'Quảng Ngãi':'Kon Tum','Gia Lai':'Bình Định','Khánh Hoà':'Ninh Thuận','Lâm Đồng':'Đắk Nông, Bình Thuận','Đắk Lắk':'Phú Yên',
+  'Hồ Chí Minh':'Bình Dương, Bà Rịa - Vũng Tàu','Đồng Nai':'Bình Phước','Tây Ninh':'Long An','Cần Thơ':'Sóc Trăng, Hậu Giang',
+  'Vĩnh Long':'Bến Tre, Trà Vinh','Đồng Tháp':'Tiền Giang','Cà Mau':'Bạc Liêu','An Giang':'Kiên Giang'};
+// ô gõ tìm dùng chung cho tỉnh và phường/xã
+function combo(o){
+  const set = name => { o.hid.value = name || ''; o.inp.value = name || ''; o.box.classList.toggle('unset', !name); };
+  const key = () => o.q ? o.q(vnKey(o.inp.value.trim())) : vnKey(o.inp.value.trim());
+  const show = () => {
+    const q = key(), its = o.items();
+    const hit = !q ? its.map(it => [it, 0]) : its.map(it => [it, o.rank(it, q)]).filter(x => x[1] !== false).sort((x, y) => x[1] - y[1]);
+    o.list.innerHTML = hit.length ? hit.map(([it, r]) => `<button type="button" data-n="${esc(it.n)}"${it.n === o.hid.value ? ' class="on"' : ''}>${esc(it.n)}${o.sub ? o.sub(it, r) : ''}</button>`).join('') : `<div class="none">${o.none}</div>`;
+    o.list.hidden = false; o.list.scrollTop = 0;
+  };
+  const pick = name => { set(name); o.list.hidden = true; o.onPick(name); };
+  o.inp.onfocus = () => { o.other.hidden = true; o.list.onpointerdown = e => e.preventDefault();   // giữ focus ô gõ khi bấm chọn
+    o.list.onclick = e => { const b = e.target.closest('button'); if (b) { o.inp.blur(); pick(b.dataset.n); } }; show(); };
+  // đã chọn mà bấm xóa → xóa sạch ô 1 lần để gõ lại
+  o.inp.oninput = e => { if (o.hid.value && /^delete/.test(e.inputType || '')) o.inp.value = ''; o.hid.value = ''; o.box.classList.add('unset'); o.onClear && o.onClear(); show(); };
+  o.inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = o.list.querySelector('button'); if (b && !o.list.hidden) { o.inp.blur(); pick(b.dataset.n); } } };
+  o.inp.onblur = () => setTimeout(() => {
+    if (document.activeElement !== o.inp) o.list.hidden = true;
+    if (!o.hid.value) { const q = key(), m = q && o.items().filter(it => o.exact(it, q)); if (m && m.length === 1) pick(m[0].n); }
+  }, 150);
+  return set;
+}
 function fillAddr(d){
   loadDvhc().then(list => {
-    const sp = $('sProv'), sw = $('sWard'), wq = $('wQ'), wl = $('wList'), box = $('wBox'); if (!sp) return;
-    sp.innerHTML = '<option value="">Tỉnh / Thành phố</option>' + list.map(p => `<option>${esc(p.n)}</option>`).join('');
+    const sp = $('sProv'), sw = $('sWard'), pq = $('pQ'), wq = $('wQ'), wl = $('wList'), pl = $('pList'); if (!sp) return;
+    const provs = list.map(p => { const k = vnKey(p.n), cu = P_CU[p.n] || '';
+      return {n: p.n, k, ab: k.split(' ').map(x => x[0]).join(''), cu, ck: vnKey(cu)}; });
     let wards = [];
-    const setW = name => { sw.value = name || ''; wq.value = name || ''; box.classList.toggle('unset', !name); };
+    const setW = combo({inp: wq, hid: sw, box: $('wBox'), list: wl, other: pl, items: () => wards, none: 'Không tìm thấy phường / xã',
+      rank: (w, q) => w.k.includes(q) ? (w.s.startsWith(q) ? 0 : 1) : false, exact: (w, q) => w.k === q || w.s === q,
+      onPick: () => { saveForm(); queueDraft(300); }});
     const fillW = keep => {
       const p = list.find(x => x.n === sp.value);
-      wards = p ? p.w.map(w => ({n: w[1], k: vnKey(w[1]), s: vnKey(w[1].replace(/^(Phường|Xã|Đặc khu|Thị trấn)\s+/, ''))})) : [];
+      wards = p ? p.w.map(w => ({n: w[1], k: vnKey(w[1]), s: vnKey(w[1].replace(/^(Phường|Xã|Đặc khu|Thị trấn)s+/, ''))})) : [];
       wq.disabled = !p; setW(wards.some(w => w.n === keep) ? keep : '');
     };
-    const show = () => {
-      const q = vnKey(wq.value.trim());
-      const hit = !q ? wards : wards.filter(w => w.k.includes(q)).sort((a, b) => (b.s.startsWith(q) - a.s.startsWith(q)) || 0);
-      wl.innerHTML = hit.length ? hit.map(w => `<button type="button"${w.n === sw.value ? ' class="on"' : ''}>${esc(w.n)}</button>`).join('') : '<div class="none">Không tìm thấy phường / xã</div>';
-      wl.hidden = false; wl.scrollTop = 0;
-    };
-    const pick = name => { setW(name); wl.hidden = true; saveForm(); queueDraft(300); };
-    wl.onpointerdown = e => e.preventDefault();          // giữ focus ô gõ khi bấm chọn
-    wl.onclick = e => { const b = e.target.closest('button'); if (b) { pick(b.textContent); wq.blur(); } };
-    wq.onfocus = show;
-    // đã chọn phường/xã mà bấm xóa → xóa sạch ô 1 lần để gõ lại
-    wq.oninput = e => { if (sw.value && /^delete/.test(e.inputType || '')) wq.value = ''; sw.value = ''; box.classList.add('unset'); show(); };
-    wq.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = wl.querySelector('button'); if (b && !wl.hidden) { pick(b.textContent); wq.blur(); } } };
-    wq.onblur = () => setTimeout(() => {
-      wl.hidden = true;
-      if (!sw.value) { const q = vnKey(wq.value.trim()), m = q && wards.filter(w => w.k === q || w.s === q); if (m && m.length === 1) pick(m[0].n); }
-    }, 150);
-    sp.value = d.province || ''; fillW(d.ward);
-    sp.onchange = () => { fillW(''); saveForm(); if (!wq.disabled) wq.focus({preventScroll: true}); };
+    const setP = combo({inp: pq, hid: sp, box: $('pBox'), list: pl, other: wl, items: () => provs, none: 'Không tìm thấy tỉnh / thành',
+      q: q => q.replace(/^(tp.?s*|thanh phos+|tinhs+)/, '').replace(/^(sai gon|saigon|sg)$/, 'ho chi minh'),
+      rank: (p, q) => p.k.startsWith(q) || p.ab === q.replace(/s/g, '') ? 0 : p.k.includes(q) ? 1 : p.ck.includes(q) ? 2 : false,
+      sub: (p, r) => r === 2 ? `<small>gồm ${esc(p.cu)} cũ</small>` : '',
+      exact: (p, q) => p.k === q || p.ab === q.replace(/s/g, ''),
+      onClear: () => fillW(''),
+      onPick: () => { fillW(sw.value); saveForm(); queueDraft(300); if (!sw.value) setTimeout(() => wq.focus({preventScroll: true}), 0); }});
+    setP(provs.some(p => p.n === d.province) ? d.province : ''); fillW(d.ward);
   }).catch(() => { const fr = $('fR'); if (fr) fr.hidden = true; });   // không tải được danh sách → khách gõ tay cả địa chỉ
 }
 function readForm(){
