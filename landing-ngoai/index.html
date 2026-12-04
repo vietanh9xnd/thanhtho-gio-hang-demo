@@ -1843,7 +1843,7 @@ function renderOrders(){
       <h4><span>Đơn #${esc(o.id)}${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
       <div class="mini ord-items">${(o.items || []).map(ordLine).join('')}</div>
       ${ordPay(o)}
-      <div class="meta"><div><span>Tên:</span> <b>${esc((o.form && o.form.full_name) || '')}</b></div><div><span>SĐT:</span> <b>${esc((o.form && o.form.phone_number) || '')}</b></div><div><span>Địa chỉ:</span> <b>${esc(o.address || '')}</b></div></div>
+      <div class="meta"><div><span>Tên người nhận:</span> <b>${esc((o.form && o.form.full_name) || '')}</b></div><div><span>Số điện thoại:</span> <b>${esc((o.form && o.form.phone_number) || '')}</b></div><div><span>Địa chỉ nhận:</span> <b>${esc(o.address || '')}</b></div></div>
       ${o.ck ? payBox(o) : ''}
       ${editLeft(o) > 0 && !o.paid ? `<button class="btn ghost" data-edit="${esc(o.id)}">Sửa đơn · còn <span data-left="${esc(o.id)}">${mmss(editLeft(o))}</span></button>` : ''}
     </div>`).join('') + '<p style="color:var(--muted);font-size:12px;text-align:center;padding:6px 16px 14px">Đơn được lưu trên máy này. Cần hỗ trợ đơn cũ, bạn nhắn tin cho shop nhé.</p>';
