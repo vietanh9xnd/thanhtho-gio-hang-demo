@@ -444,7 +444,8 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .fld.bad input{border-color:var(--brand)}
 .fld input,.fld textarea,.fld select{font-size:16px}  /* <16px thì iPhone tự phóng to khi bấm vào ô */
 .sel2w{position:relative}
-.sel2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sel2{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px}
+.sel2 .cb input{padding-left:10px}  /* ô tỉnh hẹp (tên dài nhất "Tuyên Quang") để ô xã hiện đủ chữ */
 .cb input{padding-right:26px;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E") no-repeat right 8px center/14px}
 .cb input:disabled{background-color:#f7f7f7}
 .fld.bad .cb.unset input{border-color:var(--brand)}
@@ -1365,7 +1366,7 @@ function renderCart(){
         <h3>Địa chỉ nhận hàng</h3>
         <div class="fld" id="fN"><input name="full_name" placeholder="Họ và tên" value="${esc(d.full_name||'')}"><div class="msg">Vui lòng nhập họ tên</div></div>
         <div class="fld" id="fP"><input name="phone_number" type="tel" placeholder="Số điện thoại" value="${esc(d.phone_number||'')}"><div class="msg">Số điện thoại không hợp lệ</div></div>
-        <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><div class="cb unset" id="pBox"><input id="pQ" placeholder="Gõ tìm tỉnh / thành" autocomplete="off" aria-label="Tỉnh / Thành phố"><input type="hidden" name="province" id="sProv"></div><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="pList" hidden></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
+        <div class="fld" id="fR"><div class="sel2w"><div class="sel2"><div class="cb unset" id="pBox"><input id="pQ" placeholder="Tỉnh / Thành" autocomplete="off" aria-label="Tỉnh / Thành phố"><input type="hidden" name="province" id="sProv"></div><div class="cb unset" id="wBox"><input id="wQ" placeholder="Gõ tìm phường / xã" autocomplete="off" disabled aria-label="Phường / Xã"><input type="hidden" name="ward" id="sWard"></div></div><div class="cb-list" id="pList" hidden></div><div class="cb-list" id="wList" hidden></div></div><div class="msg">Vui lòng chọn tỉnh và phường/xã</div></div>
         <div class="fld" id="fA"><input name="address" placeholder="Số nhà, tên đường / thôn, xóm" value="${esc(d.address||'')}"><div class="msg">Vui lòng nhập số nhà, tên đường / thôn, xóm</div></div>
         <div class="fld"><textarea name="note" rows="2" placeholder="Ghi chú cho shop (không bắt buộc)">${esc(d.note||'')}</textarea></div>
         ${payOptHtml(d.tt === 'ck' ? 'ck' : 'cod')}
