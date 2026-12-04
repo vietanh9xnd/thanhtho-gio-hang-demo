@@ -336,12 +336,10 @@ section.sheet.on{visibility:visible;transition:transform .25s ease,visibility 0s
   .sheet #shVars .fs{display:block}
   .sheet #shVars .fs i{display:none}
 }}
-/* Android từ 370px: "giá · miễn ship" 1 dòng như iPhone (chữ giá nhỏ lại chút) → 3 ô đều 2 dòng, không lệch */
-@supports not (font:-apple-system-body){@media (min-width:370px) and (max-width:440px){
-  .sheet #shVars .fs{display:inline}
-  .sheet #shVars .fs i{display:inline}
-  .sheet #shVars .chip small{font-size:10px;letter-spacing:-.2px}
-}}
+/* .fit (fitVars tự đo): tên 1 dòng, "giá · miễn ship" 1 dòng trên mọi máy – chữ được thu nhỏ bằng JS cho vừa */
+.sheet #shVars.fit .chip,.sheet #shVars.fit .chip *{white-space:nowrap}
+.sheet #shVars.fit .fs{display:inline}
+.sheet #shVars.fit .fs i{display:inline}
 /* thanh nút dưới: màn hẹp / chữ to → thu nhỏ chữ + biểu tượng, không tràn */
 @media (max-width:380px){
   .bar{gap:6px;padding-left:8px;padding-right:8px}
@@ -1113,6 +1111,22 @@ async function fillParts(list){
 
 /* ===== BẢNG CHỌN PHÂN LOẠI ===== */
 let sh = {code:null, mode:'add', varId:null, size:null, color:null, qty:1};
+// Ô phân loại giống iPhone trên mọi máy: tên 1 dòng, "giá · miễn ship" 1 dòng. Không vừa (chữ Android rộng hơn, máy đặt cỡ chữ to)
+// → thu nhỏ chữ cả 3 ô cùng lúc từng chút tới khi vừa; nhỏ quá 10px vẫn không vừa (tên rất dài) → trả về kiểu cũ (xuống dòng trong ô).
+function fitVars(tries = 0){
+  const box = $('shVars'); if (!box || box.querySelector('.m2-hint')) return;
+  const chips = [...box.querySelectorAll('.chip')]; if (chips.length < 2) return;
+  if (!box.clientWidth) { if (tries < 30) requestAnimationFrame(() => fitVars(tries + 1)); return; }
+  const set = (f, r) => chips.forEach(c => { c.style.fontSize = f ? f + 'px' : ''; const s = c.querySelector('small'); if (s) s.style.fontSize = f ? f * r + 'px' : ''; });
+  set(0); box.classList.add('fit');
+  const base = parseFloat(getComputedStyle(chips[0]).fontSize), sm = chips[0].querySelector('small'), r = sm ? parseFloat(getComputedStyle(sm).fontSize) / base : 1;
+  for (let f = base; f >= 10; f -= .25) {
+    set(f, r);
+    if (box.scrollWidth <= box.clientWidth + 1 && chips.every(c => c.scrollWidth <= c.clientWidth + 1)) return;
+  }
+  set(0); box.classList.remove('fit');
+}
+window.addEventListener('resize', () => { if ($('sheet').classList.contains('on')) fitVars(); });
 function openSheet(code, mode){
   const p = PRODUCTS[code];
   sh = {code, mode, varId: p.vars.length === 1 ? p.vars[0].id : null, size:null, color: pageColor[code] || (p.mau ? p.mau[0].n : null), qty:1};
@@ -1126,6 +1140,7 @@ function openSheet(code, mode){
   $('shErr').textContent = '';
   syncSheet(); renderPicked();
   $('ov').classList.add('on'); $('sheet').classList.add('on');
+  fitVars();
   loadKho(code).then(() => { if (sh.code === code) syncSheet(); });
 }
 function syncSheet(){
