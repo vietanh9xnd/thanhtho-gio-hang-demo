@@ -1519,7 +1519,7 @@ document.addEventListener('click', async e => {
     more.textContent = 'Đang tải danh sách…';
     try {
       const r = await fetch(`https://api.vietqr.io/v2/${IS_IOS ? 'ios' : 'android'}-app-deeplinks`).then(x => x.json());
-      const have = new Set(BANK_TOP.map(b => b[0])), seen = new Set();
+      const have = new Set(BANK_TOP.map(b => b[0]).concat('vib')), seen = new Set();   // 'vib' = app MyVIB cũ, đã có VIB (vib-2) ở trên
       more.insertAdjacentHTML('beforebegin', (r.apps || []).filter(a => !have.has(a.appId) && !seen.has(a.appName) && seen.add(a.appName)).map(a => bankBtn([a.appId, a.appName.replace(/\s*(Mobile Banking|SmartBanking|Digibank|Digital|Banking|Mobile|iPay)\b.*$/i, '') || a.appName, a.autofill])).join(''));
       more.remove();
     } catch (err) { more.textContent = 'Chưa tải được – thử lại'; }
