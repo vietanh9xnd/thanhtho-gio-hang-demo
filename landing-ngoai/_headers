@@ -1,0 +1,4 @@
+# Cloudflare Pages: trình duyệt khách giữ ảnh tối đa 1 năm (xem lại trang không phải tải lại ảnh).
+# ĐỔI ẢNH = ĐẶT TÊN FILE MỚI (ví dụ tt033-01-v2.webp), không ghi đè file cũ – khách đã lưu bản cũ sẽ không thấy ảnh mới.
+/img/*
+  Cache-Control: public, max-age=31536000, immutable
