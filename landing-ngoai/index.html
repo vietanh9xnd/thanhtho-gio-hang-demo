@@ -1533,7 +1533,10 @@ async function saveQr(el){
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], `QR-${el.dataset.nd || 'chuyen-khoan'}.png`, {type: 'image/png'});
-  if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file]}); return; }
+  // iPhone: web không tự lưu vào Ảnh được → bảng chia sẻ (khách chọn "Lưu hình ảnh"). Android Chrome: tải thẳng (vào Tải xuống, hiện trong Thư viện).
+  // Trình duyệt trong Facebook/TikTok/Zalo trên Android hay không tải được file → vẫn dùng bảng chia sẻ.
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Bytedance|Zalo/i.test(navigator.userAgent);
+  if ((IS_IOS || inApp) && navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file]}); return 'share'; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
 }
 document.addEventListener('click', async e => {
@@ -1549,7 +1552,13 @@ document.addEventListener('click', async e => {
     return;
   }
   const sv = e.target.closest('.pb-saveqr');
-  if (sv) { const el = sv.closest('.pbox'); sv.textContent = 'Đang lưu…'; try { await saveQr(el); sv.textContent = '✓ Đã lưu ảnh QR'; } catch (err) { sv.textContent = 'Giữ tay vào mã QR để lưu'; } return; }
+  if (sv) {
+    const el = sv.closest('.pbox'), old = '⬇ Lưu ảnh QR vào máy';
+    sv.textContent = IS_IOS ? 'Chọn “Lưu hình ảnh” ở bảng bên dưới ↓' : 'Đang lưu…';
+    try { const how = await saveQr(el); sv.textContent = how === 'share' ? '✓ Đã lưu ảnh QR' : '✓ Đã lưu ảnh QR vào Tải xuống'; }
+    catch (err) { sv.textContent = err && err.name === 'AbortError' ? old : 'Giữ tay vào mã QR để lưu'; }   // khách đóng bảng chia sẻ → trả lại nút
+    return;
+  }
   const a = e.target.closest('.pb-app'); if (!a) return;
   const el = a.closest('.pbox'), hint = el.querySelector('.pb-ahint');
   copyText(el.dataset.nd || '');                                   // chép sẵn nội dung chuyển khoản (chuyển tay thì dán vào)
