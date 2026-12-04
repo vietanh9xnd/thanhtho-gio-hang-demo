@@ -22,6 +22,12 @@ window.FBCLID_FBC = (() => { const c = new URLSearchParams(location.search).get(
 window.TTCLID = (() => { const k = 'thanhtho_ttclid', c = new URLSearchParams(location.search).get('ttclid');
   try { if (c) { localStorage.setItem(k, JSON.stringify({c, t: Date.now()})); return c; }
     const o = JSON.parse(localStorage.getItem(k)); return o && Date.now() - o.t < 7 * 864e5 ? o.c : ''; } catch (e) { return c || ''; } })();
+// Kênh khách đến (cho nguồn đơn POS: TT033-FB / TT033-TT / TT033-LP): lần bấm quảng cáo / mở từ app gần nhất, nhớ 7 ngày
+window.KENH = (() => { const k0 = 'thanhtho_kenh', q = new URLSearchParams(location.search), u = (q.get('utm_source') || '').toLowerCase(), ua = navigator.userAgent || '';
+  const k = (q.get('ttclid') || /tiktok/.test(u) || /musical_ly|BytedanceWebview|TikTok/i.test(ua)) ? 'TT'
+    : (q.get('fbclid') || /^(fb|facebook|ig|instagram)/.test(u) || /FBAN|FBAV|FB_IAB|Instagram/i.test(ua)) ? 'FB' : '';
+  try { if (k) { localStorage.setItem(k0, JSON.stringify({k, t: Date.now()})); return k; }
+    const o = JSON.parse(localStorage.getItem(k0)); return o && Date.now() - o.t < 7 * 864e5 ? o.k : ''; } catch (e) { return k; } })();
 window.fbIds = () => ({fbp: fbCookie('_fbp'), fbc: fbCookie('_fbc') || FBCLID_FBC, ttp: fbCookie('_ttp'), ttclid: TTCLID});
 window.capi = function(ev, id, value, items){
   if (!CAPI_ON) return;
@@ -1343,7 +1349,7 @@ function readForm(){
 }
 function payload(f){
   return Object.assign({}, f, {
-    session: sessionId(), src: cur, page: location.href.slice(0, 200), ...fbIds(),
+    session: sessionId(), src: cur, kenh: KENH, page: location.href.slice(0, 200), ...fbIds(),
     items: cart.map(i => { const {p, v} = lineInfo(i); return {code:i.code, varId:i.varId, product:p.name, variant:v.n, color:i.color||'', parts:i.parts||[], size:i.size, qty:i.qty, price:v.p, free:!!v.free}; })
   });
 }

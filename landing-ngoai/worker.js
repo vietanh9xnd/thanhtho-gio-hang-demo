@@ -9,7 +9,8 @@
  *   DRAFT_MINUTES    (Text, tuỳ chọn) số phút chờ trước khi tạo đơn nháp, mặc định 15
  *   SOURCE_PARENT    (Text, tuỳ chọn) mã nguồn cha (xem bằng /nguon?don=<mã 1 đơn Webcake>); có thì mỗi đơn
  *                              được gắn nguồn con theo mã trang, ví dụ "TT037-LP" (tự tạo nếu chưa có)
- *   SOURCE_FORMAT    (Text, tuỳ chọn) mẫu tên nguồn con, mặc định "{code}-LP"
+ *   SOURCE_FORMAT    (Text, tuỳ chọn) mẫu tên nguồn con, mặc định "{code}-{kenh}" – {kenh} = FB (Facebook/Instagram),
+ *                              TT (TikTok), LP (không rõ) → ví dụ TT033-FB, TT033-TT, TT033-LP
  *   DRAFT_TAG        (Text, tuỳ chọn) thẻ gắn cho đơn nháp, mặc định "Draft form"
  *   VARIATIONS       (Text, tuỳ chọn) JSON nối sản phẩm landing → mẫu mã Pancake,
  *                              ví dụ {"TT037|ao":"<variation_id>"}; chưa có thì sản phẩm ghi trong ghi chú
@@ -187,6 +188,7 @@ function clean(b) {
   return {
     name: str(b.full_name, 80), phone, address: str(b.address, 300), note: str(b.note, 500),
     sid: /^[A-Za-z0-9_-]{8,40}$/.test(sid) ? sid : '', page: str(b.page, 200), src: str(b.src, 20).replace(/[^A-Za-z0-9_-]/g, '').toUpperCase(),
+    kenh: ['FB', 'TT'].includes(String(b.kenh || '').toUpperCase()) ? String(b.kenh).toUpperCase() : '',
     items, sub: 0, ship: 0, total: 0, tt: b.tt === 'ck' ? 'ck' : 'cod', ck: 0
   };
 }
@@ -297,9 +299,10 @@ function cartText(d) {
     `Ship: ${d.ship ? vnd(d.ship) : 'miễn phí'}`, d.tt === 'ck' ? `CẦN CHUYỂN KHOẢN: ${vnd(d.total)}` : `TỔNG COD: ${vnd(d.total)}`].filter(Boolean).join('\n');
   return `${SEP}\nSẢN PHẨM\n${items}\n${SEP}\n${money}`;
 }
+const KENH_TEN = { FB: 'Facebook', TT: 'TikTok' };
 // phần cuối: ghi chú của khách + trang đặt (mã SP thay cho cả đường link dài)
 const tailText = d => {
-  const t = [d.note ? 'Khách ghi chú: ' + d.note : '', d.src ? 'Trang: ' + d.src : d.page ? 'Trang: ' + d.page : ''].filter(Boolean);
+  const t = [d.note ? 'Khách ghi chú: ' + d.note : '', d.src ? 'Trang: ' + d.src + (KENH_TEN[d.kenh] ? ' (' + KENH_TEN[d.kenh] + ')' : '') : d.page ? 'Trang: ' + d.page : ''].filter(Boolean);
   return t.length ? `\n${SEP}\n${t.join('\n')}` : '';
 };
 // dòng trạng thái cho đơn chọn chuyển khoản (lúc đặt / sửa); nhận đủ tiền thì Worker thay bằng dòng ✅
@@ -374,7 +377,7 @@ async function orderBody(env, d, abandoned, note) {
     body.items = items.map(({ _price, ...it }) => it);
     if (discount > 0) Object.defineProperty(body, '_disc', { value: { want: discount, items }, enumerable: false });
   }
-  const src = await orderSource(env, d.src, d.page);
+  const src = await orderSource(env, d.src, d.page, d.kenh);
   if (src) { body.order_sources = String(src.parent); body.account = src.account; body.account_name = src.name; }
   if (abandoned) body.is_webcake_abandoned_cart = true;              // giống đơn nháp Webcake
   if (abandoned) { const t = await draftTag(env); if (t) body.tags = [t]; }
@@ -466,9 +469,10 @@ function spread(items, want) {
 const srcCache = {};
 // Pancake hiện tên trang ở cột "Nguồn đơn" bằng cách so account của đơn với custom_id của nguồn con
 // (nguồn Webcake tạo có custom_id = mã trang Webcake). Vì vậy nguồn mình tạo cũng phải có custom_id.
-async function orderSource(env, code, page) {
+// kenh: FB / TT theo nơi khách bấm vào (landing tự nhận biết), không rõ → LP
+async function orderSource(env, code, page, kenh) {
   if (!env.SOURCE_PARENT || !code) return null;
-  const name = (env.SOURCE_FORMAT || '{code}-LP').replace('{code}', code.toUpperCase());
+  const name = (env.SOURCE_FORMAT || '{code}-{kenh}').replace('{code}', code.toUpperCase()).replace('{kenh}', kenh || 'LP');
   if (srcCache[name]) return srcCache[name];
   try {
     const list = await pos(env, 'GET', '/order_source');
