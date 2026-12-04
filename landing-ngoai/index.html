@@ -1475,7 +1475,9 @@ const IS_PHONE = IS_IOS || /Android/i.test(navigator.userAgent);
 const BANK_TOP = [['mb','MB Bank'],['vcb','VCB'],['vba','Agribank'],['icb','VietinBank'],['bidv','BIDV'],
   ['tcb','TCB'],['vpb','VPBank'],['acb','ACB'],['tpb','TPBank'],['vib-2','VIB']];
 const bankIcon = id => `https://cdn.vietqr.io/bank-app-icon/${id}-${IS_IOS ? 'ios' : 'android'}.webp`;
-const bankBtn = ([id, n]) => `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy"><span>${esc(n)}</span></a>`;
+// VietQR thiếu ảnh app của vài ngân hàng (MBV, Nam A trên iPhone…) → dùng logo ngân hàng thay thế
+const bankLogo = id => `https://cdn.vietqr.io/img/${({'vib-2': 'VIB', lpb: 'LPBANK'})[id] || id.toUpperCase()}.png`;
+const bankBtn = ([id, n]) => `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${bankLogo(id)}';this.style.objectFit='contain'"><span>${esc(n)}</span></a>`;
 function bankApps(){
   if (!IS_PHONE) return '';
   return `<div class="pb-apps"><button type="button" class="pb-saveqr">⬇ Lưu ảnh QR vào máy</button>
