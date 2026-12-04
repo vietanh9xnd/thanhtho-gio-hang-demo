@@ -1472,7 +1472,7 @@ const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.tes
 const IS_PHONE = IS_IOS || /Android/i.test(navigator.userAgent);
 // 10 app thông dụng nhất (theo lượt cài hằng tháng VietQR công bố), 2 hàng × 5
 const BANK_TOP = [['mb','MB Bank'],['vcb','VCB'],['vba','Agribank'],['icb','VietinBank'],['bidv','BIDV'],
-  ['tcb','Techcom'],['vpb','VPBank'],['acb','ACB'],['tpb','TPBank'],['cake','CAKE']];
+  ['tcb','TCB'],['vpb','VPBank'],['acb','ACB'],['tpb','TPBank'],['vib-2','VIB']];
 const bankIcon = id => `https://cdn.vietqr.io/bank-app-icon/${id}-${IS_IOS ? 'ios' : 'android'}.webp`;
 const bankBtn = ([id, n]) => `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy"><span>${esc(n)}</span></a>`;
 function bankApps(){
