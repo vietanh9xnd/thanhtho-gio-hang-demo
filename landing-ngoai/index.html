@@ -503,7 +503,8 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pb-app{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#333;font-size:11px;line-height:1.2;text-align:center;text-decoration:none;min-width:0}
 .pb-app img{width:36px;height:36px;border-radius:8px;object-fit:cover;background:#f3f3f3}
 .pb-app span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.pb-app i{font-style:normal;font-size:10px;color:#1d8a4a}
+.pb-steps{font-size:13px;line-height:1.9;color:#333;margin-bottom:10px}
+.pb-saveqr{padding:6px 12px;border-radius:999px;border:1px solid var(--brand);background:#fff;color:var(--brand);font-size:13px;font-weight:600}
 .pb-more{grid-column:1/-1;padding:8px;border:1px dashed var(--line);border-radius:8px;background:#fafafa;font-size:12.5px;color:#444}
 .pb-ahint{margin-top:10px;padding:10px;border-radius:8px;background:#f3f7ff;color:#24406e;font-size:12.5px;line-height:1.5}
 .pb-ahint .row{display:flex;gap:8px;margin-top:8px}
@@ -1472,16 +1473,32 @@ const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.tes
 const IS_PHONE = IS_IOS || /Android/i.test(navigator.userAgent);
 const BANK_TOP = [['mb','MB Bank',1],['vcb','Vietcombank',0],['tcb','Techcombank',0],['bidv','BIDV',1],['icb','VietinBank',1],['acb','ACB',1],['vpb','VPBank',0],['tpb','TPBank',0]];
 const bankIcon = id => `https://cdn.vietqr.io/bank-app-icon/${id}-${IS_IOS ? 'ios' : 'android'}.webp`;
-const bankBtn = ([id, n, af]) => `<a class="pb-app" href="#" data-app="${esc(id)}" data-af="${af ? 1 : 0}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy"><span>${esc(n)}</span>${af ? '<i>tự điền</i>' : ''}</a>`;
+const bankBtn = ([id, n]) => `<a class="pb-app" href="#" data-app="${esc(id)}" data-n="${esc(n)}"><img src="${bankIcon(id)}" alt="" loading="lazy"><span>${esc(n)}</span></a>`;
 function bankApps(){
   if (!IS_PHONE) return '';
-  return `<div class="pb-apps"><b>⚡ Chuyển khoản nhanh: chọn app ngân hàng của bạn</b>
+  return `<div class="pb-apps"><b>⚡ Chuyển khoản nhanh (không cần máy khác để quét)</b>
+    <div class="pb-steps">① <button type="button" class="pb-saveqr">⬇ Lưu ảnh QR vào máy</button><br>② Bấm app ngân hàng của bạn → <b>Quét QR</b> → chọn <b>ảnh</b> vừa lưu</div>
     <div class="pb-agrid">${BANK_TOP.map(bankBtn).join('')}<button type="button" class="pb-more">Ngân hàng khác ▾</button></div>
     <div class="pb-ahint" hidden></div></div>`;
 }
-const bankLink = (app, el) => {
-  const tien = (el.querySelector('.pb-amt .pb-cp') || {}).dataset?.copy || '';
-  return `https://dl.vietqr.io/pay?app=${encodeURIComponent(app)}&ba=${encodeURIComponent(CK.so_tk + '@' + String(CK.ngan_hang).toLowerCase())}&am=${encodeURIComponent(tien)}&tn=${encodeURIComponent(el.dataset.nd || '')}`;
+// Mở THẲNG app ngân hàng (bỏ trang trung gian dl.vietqr.io): [scheme iOS, scheme Android, gói Android] – lấy từ dl.vietqr.io 04/12/2026.
+// Lưu ý: không ngân hàng nào nhận số TK/số tiền qua link → khách quét ảnh QR đã lưu (hoặc dán nội dung đã chép sẵn).
+const BANK_SCHEME = {abb:['vn.abbank.retail','vn.abbank.retail','vn.abbank.retail'],acb:['acbone','acbone','mobile.acb.com.vn'],'acb-biz':['abaapp','abaapp','com.acb.acbb.prod'],
+  bidv:['bidv.smartbanking.partner','bidv.smartbanking.partner','com.vnpay.bidv'],bvb:['baovietmobile','baovietmobile','com.vnpay.bvbank'],cake:['cake.vn','cake.vn','xyz.be.cake'],
+  cimb:['cimb','cimb','vn.cimbbank.octo'],coopbank:['coopbankmobile','coopbankmobile','com.vnpay.coopbank'],eib:['eximbankmobile','eximbankmobile','com.vnpay.EximBankOmni'],
+  hdb:['hdbankmobile','hdbankmobile','com.vnpay.hdbank'],icb:['vietinbankipay','vietinbankipay','com.vietinbank.ipay'],klb:['kienlongbankmobilebanking','ksbank','com.sunshine.ksbank'],
+  lpb:['lv24h','lv24h','vn.com.lpb.lienviet24h'],mb:['mbbank','mbbank','com.mbmobile'],mbv:['mbv','mbv','com.mbv.mobilebanking'],nab:['','deeplinkapp','ops.namabank.com.vn'],
+  ncb:['ncbizimobile','ncbizimobile','com.ncb.bank'],ocb:['newomni-app','newomni-app','vn.com.ocb.awe'],pbvn:['publicbankmobile','publicbankmobile','com.vnpay.publicbank'],
+  pvcb:['pvcombankapp','pvcombankapp','com.pvcombank.retail'],scb:['scbmobilebanking','scbmobilebanking','com.vnpay.SCB'],seab:['seamobile','seamobile','vn.com.seabank.mb1'],
+  sgicb:['saigonbankmobilebanking','Sgbmobile','com.vnpay.sgbank'],shb:['shbmobile','shbmobile','vn.shb.saha.mbanking'],shbvn:['shinhanglbvnbank','shinhanglbvnbank','com.shinhan.global.vn.bank'],
+  tcb:['tcb','tcb','vn.com.techcombank.bb.app'],timo:['plus','plus','io.lifestyle.plus'],tpb:['hydro','hydro','com.tpb.mb.gprsandroid'],vab:['vabmobilebanking','vabmobilebanking','com.vn.vietbankomni'],
+  vba:['agribankmobile','agribankmobile','com.vnpay.Agribank3g'],vcb:['vietcombankmobile','vietcombankmobile','com.VCB'],vib:['','myvib','com.vib.myvib2'],'vib-2':['myvib2','myvib2','com.vib.myvib2'],
+  vpb:['vpbankneo','vpbankneo','com.vnpay.vpbankonline'],wvn:['wvbs','wvbs','vn.com.woori.smart']};
+const bankLink = app => {
+  const s = BANK_SCHEME[app];
+  if (s && IS_IOS && s[0]) return s[0] + '://';
+  if (s && !IS_IOS && s[1]) return `intent://#Intent;scheme=${s[1]};package=${s[2]};S.browser_fallback_url=${encodeURIComponent('https://play.google.com/store/apps/details?id=' + s[2])};end`;
+  return 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(app);              // app mới chưa có trong bảng → trang trung gian
 };
 const copyText = v => { try { navigator.clipboard.writeText(v).catch(() => {}); } catch (e) {} };
 // lưu ảnh QR (ảnh gốc là SVG → vẽ ra PNG để lưu được vào thư viện ảnh); điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
@@ -1511,13 +1528,15 @@ document.addEventListener('click', async e => {
   const sv = e.target.closest('.pb-saveqr');
   if (sv) { const el = sv.closest('.pbox'); sv.textContent = 'Đang lưu…'; try { await saveQr(el); sv.textContent = '✓ Đã lưu ảnh QR'; } catch (err) { sv.textContent = 'Giữ tay vào mã QR để lưu'; } return; }
   const a = e.target.closest('.pb-app'); if (!a) return;
-  const el = a.closest('.pbox'), link = bankLink(a.dataset.app, el), hint = el.querySelector('.pb-ahint');
-  copyText(el.dataset.nd || '');                                   // chép sẵn nội dung chuyển khoản (dán được nếu app không tự điền)
-  if (a.dataset.af === '1') { a.href = link; hint.hidden = true; return; }   // app tự điền → mở luôn
-  e.preventDefault();
-  hint.innerHTML = `<b>${esc(a.dataset.n)}</b> chưa hỗ trợ tự điền. Cách nhanh nhất: <b>Lưu ảnh QR</b> → mở app → <b>Quét QR</b> → chọn <b>ảnh trong thư viện</b>. (Nội dung <b>${esc(el.dataset.nd || '')}</b> đã được chép sẵn.)
-    <div class="row"><button type="button" class="pb-saveqr">⬇ Lưu ảnh QR</button><a href="${link}">Mở ${esc(a.dataset.n)}</a></div>`;
-  hint.hidden = false; hint.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  const el = a.closest('.pbox'), hint = el.querySelector('.pb-ahint');
+  copyText(el.dataset.nd || '');                                   // chép sẵn nội dung chuyển khoản (chuyển tay thì dán vào)
+  a.href = bankLink(a.dataset.app);                                // mở thẳng app (đặt link ngay lúc bấm)
+  hint.innerHTML = `Đã chép nội dung <b>${esc(el.dataset.nd || '')}</b>. Trong app ${esc(a.dataset.n)}: <b>Quét QR</b> → chọn <b>ảnh QR</b> đã lưu. Chưa lưu ảnh? Bấm nút ① ở trên.`;
+  hint.hidden = false;
+  // vẫn ở lại trang sau 3 giây (app chưa mở) → có thể máy chưa cài app này
+  let left = false; const gone = () => { left = true; };
+  document.addEventListener('visibilitychange', gone, {once: true}); window.addEventListener('pagehide', gone, {once: true});
+  setTimeout(() => { if (!left && !document.hidden) hint.innerHTML = `Chưa mở được <b>${esc(a.dataset.n)}</b> – có thể máy chưa cài app này, hoặc trình duyệt trong Facebook/TikTok chặn mở app (bấm ⋯ → <b>Mở bằng trình duyệt</b> rồi thử lại). Vẫn có thể quét mã QR ở trên.`; }, 3000);
 });
 
 /* ===== CHUYỂN KHOẢN: mã QR + tự báo khi shop nhận tiền ===== */
