@@ -1504,11 +1504,20 @@ const BANK_SCHEME = {abb:['vn.abbank.retail','vn.abbank.retail','vn.abbank.retai
   tcb:['tcb','tcb','vn.com.techcombank.bb.app'],timo:['plus','plus','io.lifestyle.plus'],tpb:['hydro','hydro','com.tpb.mb.gprsandroid'],vab:['vabmobilebanking','vabmobilebanking','com.vn.vietbankomni'],
   vba:['agribankmobile','agribankmobile','com.vnpay.Agribank3g'],vcb:['vietcombankmobile','vietcombankmobile','com.VCB'],vib:['','myvib','com.vib.myvib2'],'vib-2':['myvib2','myvib2','com.vib.myvib2'],
   vpb:['vpbankneo','vpbankneo','com.vnpay.vpbankonline'],wvn:['wvbs','wvbs','vn.com.woori.smart']};
+// Mã App Store (tra bằng tìm kiếm App Store VN 04/12/2026, đúng nhà phát hành). iPhone không biết máy đã cài app nào →
+// app có scheme: mở thẳng, sau 1,5 giây chưa mở thì hiện nút App Store; app không có scheme: mở trang App Store (có nút "Mở" nếu đã cài).
+const APPSTORE = {icb:689963454,bidv:1061867449,acb:950141024,ocb:6472261202,mb:1205807363,vcb:561433133,tcb:1548623362,vpb:1209349510,'vib-2':1626624790,
+  shb:1661457183,lpb:6754912208,seab:846407152,scb:954973621,cake:1551907051,hdb:1461658565,vba:935944952,tpb:450464147,timo:1521230347,shbvn:1071033810,
+  abb:6636532294,pvcb:6467857410,eib:1571427361,wvn:1501785125,cimb:1318127958,ncb:1465217154,mbv:6742386787,sgicb:1481832587,bvb:1504422967,
+  'acb-biz':1555676479,klb:1562823941,pbvn:1573736472,coopbank:1578445811,vab:6746633957,nab:1456997296,
+  'x-stb':1436283663,'x-msb':436134873,'x-bab':1441408786,'x-momo':918751511,'x-zlp':1112407590};
+const appStore = app => APPSTORE[app] ? 'https://apps.apple.com/vn/app/id' + APPSTORE[app] : '';
 const bankLink = app => {
   const x = EXTRA[app];
-  if (x) return IS_IOS ? '' : `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${x[2]};S.browser_fallback_url=${encodeURIComponent('https://play.google.com/store/apps/details?id=' + x[2])};end`;
+  if (x) return IS_IOS ? appStore(app) : `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${x[2]};S.browser_fallback_url=${encodeURIComponent('https://play.google.com/store/apps/details?id=' + x[2])};end`;
   const s = BANK_SCHEME[app];
   if (s && IS_IOS && s[0]) return s[0] + '://';
+  if (IS_IOS && APPSTORE[app]) return appStore(app);
   if (s && !IS_IOS && s[1]) return `intent://#Intent;scheme=${s[1]};package=${s[2]};S.browser_fallback_url=${encodeURIComponent('https://play.google.com/store/apps/details?id=' + s[2])};end`;
   return 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(app);              // app mới chưa có trong bảng → trang trung gian
 };
@@ -1549,12 +1558,15 @@ document.addEventListener('click', async e => {
     hint.hidden = false; return;
   }
   a.href = link;                                                   // mở thẳng app (đặt link ngay lúc bấm)
-  hint.innerHTML = `Đã chép nội dung <b>${esc(el.dataset.nd || '')}</b>. Trong app ${esc(a.dataset.n)}: <b>Quét QR</b> → chọn <b>ảnh QR</b> đã lưu. Chưa lưu ảnh? Bấm <b>Lưu ảnh QR vào máy</b> ở trên.`;
+  const toStore = link.startsWith('https://apps.apple.com/');
+  hint.innerHTML = `Đã chép nội dung <b>${esc(el.dataset.nd || '')}</b>. ${toStore ? `Trên App Store bấm <b>Mở</b> (chưa có app thì bấm <b>Nhận</b> để tải), rồi trong app` : `Trong app`} ${esc(a.dataset.n)}: <b>Quét QR</b> → chọn <b>ảnh QR</b> đã lưu. Chưa lưu ảnh? Bấm <b>Lưu ảnh QR vào máy</b> ở trên.`;
   hint.hidden = false;
-  // vẫn ở lại trang sau 3 giây (app chưa mở) → có thể máy chưa cài app này
+  if (toStore) return;
+  // vẫn ở lại trang sau 1,5 giây (iPhone) / 3 giây (Android) → app chưa mở, có thể máy chưa cài
   let left = false; const gone = () => { left = true; };
   document.addEventListener('visibilitychange', gone, {once: true}); window.addEventListener('pagehide', gone, {once: true});
-  setTimeout(() => { if (!left && !document.hidden) hint.innerHTML = `Chưa mở được <b>${esc(a.dataset.n)}</b> – có thể máy chưa cài app này, hoặc trình duyệt trong Facebook/TikTok chặn mở app (bấm ⋯ → <b>Mở bằng trình duyệt</b> rồi thử lại). Vẫn có thể quét mã QR ở trên.`; }, 3000);
+  const store = IS_IOS && appStore(a.dataset.app);
+  setTimeout(() => { if (!left && !document.hidden) hint.innerHTML = `Chưa mở được <b>${esc(a.dataset.n)}</b> – có thể máy chưa cài app này${store ? ` → <a class="pb-store" href="${store}"><b>Tải ${esc(a.dataset.n)} trên App Store</b></a>` : ''}, hoặc trình duyệt trong Facebook/TikTok chặn mở app (bấm ⋯ → <b>Mở bằng trình duyệt</b> rồi thử lại). Vẫn có thể quét mã QR ở trên.`; }, IS_IOS ? 1500 : 3000);
 });
 
 /* ===== CHUYỂN KHOẢN: mã QR + tự báo khi shop nhận tiền ===== */
