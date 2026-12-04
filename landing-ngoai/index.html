@@ -829,7 +829,9 @@ function comboOf(items){
   return out;
 }
 // cách thanh toán khách đang chọn (ô chọn trong form đặt hàng, hoặc lần chọn đã lưu)
-function payTT(){ if (!CK_ON) return 'cod'; const f = $('coForm'); const v = f ? new FormData(f).get('tt') : loadForm().tt; return v === 'ck' ? 'ck' : 'cod'; }
+// giảm chuyển khoản chỉ tính ở màn đặt hàng (khách thấy rõ đang chọn); bảng chọn phân loại / giỏ hàng tính giá COD
+function onCheckout(){ try { return view === 'checkout' && $('cart').classList.contains('on'); } catch (e) { return false; } }
+function payTT(){ if (!CK_ON || !onCheckout()) return 'cod'; const f = $('coForm'); const v = f ? new FormData(f).get('tt') : loadForm().tt; return v === 'ck' ? 'ck' : 'cod'; }
 function totals(list = cart, tt = payTT()){
   const sub = list.reduce((s, i) => s + lineInfo(i).total, 0);
   const combo = comboOf(list), after = sub - combo.off;
@@ -1240,7 +1242,7 @@ function pushV(v){
   try { history.pushState({tt: v, d: hDepth + 1}, '', stepUrl(v)); hDepth++; } catch (e) {} }
 // tải lại trang khi đang ở bước giỏ hàng → bỏ ?buoc khỏi địa chỉ
 if (new URLSearchParams(location.search).has('buoc')) try { history.replaceState(null, '', stepUrl('')); } catch (e) {}
-function openCart(v){ view = v || 'cart'; renderCart(); $('cart').classList.add('on'); pushV(view); }
+function openCart(v){ view = v || 'cart'; $('cart').classList.add('on'); renderCart(); pushV(view); }
 function leaveCheckout(){ if (editing) return;   // đang sửa đơn: giữ giỏ của đơn, quay lại sửa tiếp
   if (draftTimer) { clearTimeout(draftTimer); sendDraft(); } }
 // Đóng giỏ: đổi màn ngay, rồi lùi lịch sử cho khớp (không chờ trình duyệt báo lại – Facebook báo chậm)
