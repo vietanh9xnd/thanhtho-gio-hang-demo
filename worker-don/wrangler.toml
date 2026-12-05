@@ -9,6 +9,8 @@ name = "thanhtho-don"
 main = "../landing-ngoai/worker.js"
 compatibility_date = "2026-11-28"
 workers_dev = true
+# Không mở link xem trước theo từng phiên bản (chỉ dùng địa chỉ workers.dev chính)
+preview_urls = false
 keep_vars = true
 
 # Lịch chạy mỗi phút: tạo đơn nháp cho khách điền dở
