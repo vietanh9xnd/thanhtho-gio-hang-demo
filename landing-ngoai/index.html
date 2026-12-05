@@ -593,7 +593,7 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .fb-follow{display:inline-flex;align-items:center;gap:4px;flex:none;background:#1877f2;color:#fff;border-radius:999px;padding:5px 11px 5px 7px;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap}
 .fb-follow svg{width:16px;height:16px;fill:#fff}
 .fb-follow:active{background:#1462c9}
-.sh-hero .top .fb-follow{margin-left:auto}
+.sh-hero .top .fb-follow{margin-top:7px}
 .sh-hero h1{font-size:17px;letter-spacing:.5px;line-height:1.25}
 .sh-hero .sub{font-size:12px;color:#d9c6b3;margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
 .sh-hero .sub .star{color:var(--star)}
@@ -979,7 +979,7 @@ function renderShop(){
   $('page').innerHTML = `
     <section class="sh-hero">
       <div class="top"><img class="av" src="${esc(SHOP.anh)}" alt=""><div><h1>${esc(SHOP.ten)}</h1>
-        <div class="sub"><span><span class="star">★</span> ${esc(SHOP.diem)}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div><a class="fb-follow" href="https://www.facebook.com/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.87.25-1.46 1.5-1.46h1.6V4.45A21 21 0 0 0 14.3 4.3c-2.3 0-3.8 1.4-3.8 3.95v2.25H7.9v3h2.6V21z"/></svg>Theo dõi</a></div>
+        <div class="sub"><span><span class="star">★</span> ${esc(SHOP.diem)}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div><a class="fb-follow" href="https://www.facebook.com/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.87.25-1.46 1.5-1.46h1.6V4.45A21 21 0 0 0 14.3 4.3c-2.3 0-3.8 1.4-3.8 3.95v2.25H7.9v3h2.6V21z"/></svg>Theo dõi</a></div></div>
       <div class="sh-perks"><div><b>Freeship</b>đơn từ ${FREE_SHIP_MIN / 1000}K</div><div><b>COD</b>kiểm tra hàng</div><div><b>Đổi trả</b>trong 3 ngày</div></div>
     </section>
     <div class="sh-tools">
