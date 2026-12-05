@@ -1,0 +1,21 @@
+# Cấu hình Worker nhận đơn "thanhtho-don" (đơn landing → Pancake POS).
+# GitHub Actions dùng file này để tự đăng khi landing-ngoai/worker.js thay đổi trên nhánh main.
+# - Biến thường (ALLOWED_ORIGINS, FB_PIXELS, SHOP_ID, SOURCE_PARENT…) vẫn sửa ở Cloudflare dashboard:
+#   keep_vars = true nên lần đăng KHÔNG ghi đè / xoá chúng.
+# - Khoá bí mật (PANCAKE_API_KEY, ADMIN_TOKEN, SEPAY_KEY, FB_CAPI_TOKEN, TT_TOKEN) giữ nguyên trên Cloudflare.
+# - NGÀY CHUYỂN TÊN MIỀN: thêm route www…/api/* VÀO FILE NÀY (không chỉ ở dashboard), ví dụ:
+#     routes = [{ pattern = "www.thanhthoclothing.top/api/*", zone_name = "thanhthoclothing.top" }]
+name = "thanhtho-don"
+main = "../landing-ngoai/worker.js"
+compatibility_date = "2026-11-28"
+workers_dev = true
+keep_vars = true
+
+# Lịch chạy mỗi phút: tạo đơn nháp cho khách điền dở
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "thanhtho-don"
+database_id = "e53740da-c9aa-40a7-8e87-be3fa144a9f1"
