@@ -1680,18 +1680,6 @@ async function qrCanvas(url){
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
   return c;
 }
-// ảnh lưu về máy: mã QR + thông tin chữ to bên dưới (tên, STK, số tiền, nội dung)
-function qrInfo(qr, el){
-  const w = qr.width, pad = 48, money = (el.querySelector('.pb-money') || {}).textContent || '';
-  const lines = [[CK.chu_tk || '', '700 40px', '#222'], [`${CK.ngan_hang} · ${CK.so_tk}`, '500 34px', '#555'],
-    [money, '800 54px', '#ee4d2d'], ['Nội dung: ' + (el.dataset.nd || ''), '600 34px', '#222']].filter(l => String(l[0]).trim());
-  const c = document.createElement('canvas'); c.width = w; c.height = w + pad + lines.length * 66 + 16;
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(qr, 0, 0);
-  g.strokeStyle = '#e3e3e3'; g.setLineDash([10, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(40, w + 12); g.lineTo(w - 40, w + 12); g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  lines.forEach(([t, f, col], i) => { g.font = f + ' Inter, Arial, sans-serif'; g.fillStyle = col; g.fillText(t, w / 2, w + pad + 18 + i * 66, w - 60); });
-  return c;
-}
 function qrPng(img){
   if (img.src.startsWith('data:')) return;
   const u = img.dataset.src;
@@ -1699,7 +1687,7 @@ function qrPng(img){
 }
 // lưu ảnh QR; điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
 async function saveQr(el){
-  const c = qrInfo(await qrCanvas(el.querySelector('.pb-qr').dataset.src), el);
+  const c = await qrCanvas(el.querySelector('.pb-qr').dataset.src);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], `QR-${el.dataset.nd || 'chuyen-khoan'}.png`, {type: 'image/png'});
   // iPhone: web không tự lưu vào Ảnh được → bảng chia sẻ (khách chọn "Lưu hình ảnh"). Android Chrome: tải thẳng (vào Tải xuống, hiện trong Thư viện).
