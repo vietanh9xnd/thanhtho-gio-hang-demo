@@ -532,13 +532,17 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .pbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0 0;text-align:left}
 .pbox.paid{background:#f0faf3;border-color:#bfe5cb;color:#1d6b38}
 .pbox.paid b{display:block;font-size:14.5px}.pbox.paid small{display:block;margin-top:4px;color:#3d7a52}
-.pb-qr{display:block;width:220px;max-width:100%;aspect-ratio:1;margin:0 auto 10px;border-radius:6px;background:#f6f6f6}
-.pb-rows>div{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:13px}
+.pb-qrcard{width:max-content;max-width:100%;margin:2px auto 12px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 14px rgba(0,0,0,.07)}
+.pb-qr{display:block;width:236px;max-width:100%;aspect-ratio:1;border-radius:10px;background:#f6f6f6}
+.pb-qrcap{text-align:center;font-size:12.5px;color:var(--muted);margin-top:2px}
+.pb-rows{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:2px 12px}
+.pb-rows>div{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px dashed var(--line);font-size:15px}
 .pb-rows>div:first-child{border-top:0}
-.pb-rows span{color:var(--muted);width:96px;flex:none}
-.pb-rows b{flex:1;min-width:0;overflow-wrap:anywhere}
+.pb-rows span{color:var(--muted);width:100px;flex:none;font-size:13px}
+.pb-rows b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700;letter-spacing:.2px}
+.pb-amt .pb-money{font-size:19px}
 .pb-money{color:var(--brand)}
-.pb-cp{flex:none;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#333}
+.pb-cp{flex:none;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#333}
 .pb-st{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:#fff7e6;color:#8a5a00;border-radius:6px;font-size:13px}
 .pb-dot{width:8px;height:8px;border-radius:50%;background:#e0a100;flex:none;animation:pbp 1.2s infinite}
 @keyframes pbp{50%{opacity:.25}}
@@ -769,7 +773,7 @@ const SESSION_KEY = 'thanhtho_session_v1', FORM_KEY = 'thanhtho_form_v1';
 // Chuyển khoản trước: cấu hình ở khối <script id="thanh-toan">
 const CK = (() => { try { return JSON.parse(document.getElementById('thanh-toan').textContent) || {}; } catch (e) { return {}; } })();
 const CK_ON = !!(CK.bat && CK.ngan_hang && CK.so_tk && WORKER_URL), CK_GIAM = Math.max(0, parseInt(CK.giam, 10) || 0);
-const qrUrl = (tien, nd) => `https://img.vietqr.io/image/${encodeURIComponent(CK.ngan_hang)}-${encodeURIComponent(CK.so_tk)}-compact2.png?amount=${tien}&addInfo=${encodeURIComponent(nd)}&accountName=${encodeURIComponent(CK.chu_tk || '')}`;
+const qrUrl = (tien, nd) => `https://img.vietqr.io/image/${encodeURIComponent(CK.ngan_hang)}-${encodeURIComponent(CK.so_tk)}-compact.png?amount=${tien}&addInfo=${encodeURIComponent(nd)}&accountName=${encodeURIComponent(CK.chu_tk || '')}`;
 const PHONE_RE = /^(\+84|84|0)(3([2-9])|5(2|5|6|8|9)|7(0|[6-9])|8([1-9])|9([0-4]|[6-9]))([0-9]{7})$/;
 
 /* ===== THÔNG TIN SHOP (dùng chung mọi sản phẩm, lấy từ trang gốc thanhthoclothing.top) ===== */
@@ -1671,9 +1675,21 @@ const copyText = v => { try { navigator.clipboard.writeText(v).catch(() => {}); 
 // Vẽ lại ra PNG: dùng cho nút Lưu ảnh QR, và thay luôn ảnh trên trang (qrPng) để giữ tay lưu được bình thường.
 async function qrCanvas(url){
   const img = new Image(); img.crossOrigin = 'anonymous';
-  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url.replace(/compact2\.png/, 'compact2.svg'); });   // bước chuyển .png→.svg không cho vẽ ra canvas
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url.replace(/compact\.png/, 'compact.svg'); });   // bước chuyển .png→.svg không cho vẽ ra canvas
   const w = 720, h = Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)) || w;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  return c;
+}
+// ảnh lưu về máy: mã QR + thông tin chữ to bên dưới (tên, STK, số tiền, nội dung)
+function qrInfo(qr, el){
+  const w = qr.width, pad = 48, money = (el.querySelector('.pb-money') || {}).textContent || '';
+  const lines = [[CK.chu_tk || '', '700 40px', '#222'], [`${CK.ngan_hang} · ${CK.so_tk}`, '500 34px', '#555'],
+    [money, '800 54px', '#ee4d2d'], ['Nội dung: ' + (el.dataset.nd || ''), '600 34px', '#222']].filter(l => String(l[0]).trim());
+  const c = document.createElement('canvas'); c.width = w; c.height = w + pad + lines.length * 66 + 16;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(qr, 0, 0);
+  g.strokeStyle = '#e3e3e3'; g.setLineDash([10, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(40, w + 12); g.lineTo(w - 40, w + 12); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach(([t, f, col], i) => { g.font = f + ' Inter, Arial, sans-serif'; g.fillStyle = col; g.fillText(t, w / 2, w + pad + 18 + i * 66, w - 60); });
   return c;
 }
 function qrPng(img){
@@ -1683,7 +1699,7 @@ function qrPng(img){
 }
 // lưu ảnh QR; điện thoại có "Chia sẻ" thì mở bảng chia sẻ (có nút Lưu ảnh)
 async function saveQr(el){
-  const c = await qrCanvas(el.querySelector('.pb-qr').dataset.src);
+  const c = qrInfo(await qrCanvas(el.querySelector('.pb-qr').dataset.src), el);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], `QR-${el.dataset.nd || 'chuyen-khoan'}.png`, {type: 'image/png'});
   // iPhone: web không tự lưu vào Ảnh được → bảng chia sẻ (khách chọn "Lưu hình ảnh"). Android Chrome: tải thẳng (vào Tải xuống, hiện trong Thư viện).
@@ -1740,7 +1756,7 @@ function payBox(o){
   const nd = o.ck.noi_dung, tien = o.ck.so_tien;
   const cp = (v, label) => `<button type="button" class="pb-cp" data-copy="${esc(v)}">${label}</button>`;
   return `<div class="pbox" data-pst="${esc(o.id)}" data-nd="${esc(nd)}">
-    <img class="pb-qr" src="${qrUrl(tien, nd)}" data-src="${qrUrl(tien, nd)}" onload="qrPng(this)" alt="Mã QR chuyển khoản" loading="lazy">
+    <div class="pb-qrcard"><img class="pb-qr" src="${qrUrl(tien, nd)}" data-src="${qrUrl(tien, nd)}" onload="qrPng(this)" alt="Mã QR chuyển khoản" loading="lazy"><div class="pb-qrcap">Quét mã bằng app ngân hàng bất kỳ</div></div>
     <div class="pb-rows">
       <div><span>Ngân hàng</span><b>${esc(CK.ngan_hang)}</b></div>
       <div><span>Số tài khoản</span><b>${esc(CK.so_tk)}</b>${cp(CK.so_tk, 'Sao chép')}</div>
