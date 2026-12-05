@@ -803,8 +803,12 @@ const $ = id => document.getElementById(id);
 const vnd = n => n.toLocaleString('vi-VN') + 'đ';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const minPrice = p => Math.min(...p.vars.map(v => v.p));
-const SALE_PCT = 30;
-const oldOf = price => Math.ceil(price / (1 - SALE_PCT / 100) / 5000) * 5000;
+// % giảm mỗi mẫu cố định trong 25–40% theo số mã (TT033 → 32%); muốn đặt tay thì thêm "giam": 35 vào dữ liệu mẫu.
+// Giá gạch tính từ % này (làm tròn lên 5.000đ) → trang sản phẩm, cửa hàng, bảng chọn đều cùng 1 con số.
+const pctOf = c => { const p = PRODUCTS[c], g = parseInt(p && p.giam, 10); return g >= 1 && g <= 90 ? g : 25 + ((parseInt(String(c).replace(/D/g, ''), 10) || 0) * 7) % 16; };
+const oldOf = (price, pct) => Math.ceil(price / (1 - pct / 100) / 5000) * 5000;
+const offPct = (price, old) => Math.round((1 - price / old) * 100);
+Object.keys(PRODUCTS).forEach(c => { const p = PRODUCTS[c]; p.old = oldOf(p.show || minPrice(p), pctOf(c)); });
 
 /* ===== GIỎ HÀNG — lưu localStorage, dùng chung cho mọi link cùng tên miền ===== */
 const KEY = 'thanhtho_cart_v1';
@@ -922,7 +926,7 @@ function catsOf(code){
   return c;
 }
 const SHOP_CATS = [['all', 'Tất cả'], ['vay', 'Set chân váy'], ['quan', 'Set quần'], ['le', 'Mua lẻ từng món'], ['mua2', 'Mua 2 giá tốt'], ['mau', 'Nhiều màu']];
-const offOf = c => { const p = PRODUCTS[c]; return Math.round((1 - (p.show || minPrice(p)) / p.old) * 100); };
+const offOf = c => { const p = PRODUCTS[c]; return offPct(p.show || minPrice(p), p.old); };
 function shopList(){
   const q = vKey(shopSt.q.trim());
   const list = SHOWN.filter(c => (shopSt.cat === 'all' || catsOf(c).includes(shopSt.cat)) &&
@@ -998,7 +1002,7 @@ function renderPage(){
   $('app').classList.toggle('on-shop', cur === SHOP_PG);
   if (cur === SHOP_PG) return renderShop();
   const p = PRODUCTS[cur], low = minPrice(p), shown = p.show || low, rt = p.rating || {diem: '4.9', luot: '3.5k'};
-  const off = Math.round((1 - shown / p.old) * 100);
+  const off = offOf(cur);
   const others = SHOWN.filter(c => c !== cur);
   $('page').innerHTML = `
     <div class="gallery" id="gal">${galleryHtml(p, colorImgs(p, pageColor[cur]))}</div>
@@ -1198,9 +1202,10 @@ function syncSheet(){
   if (sh.size && !okSizes.includes(sh.size)) sh.size = null;
   $('shPrice').textContent = v ? vnd(v.p * sh.qty) : vnd(minPrice(p)) + ' – ' + vnd(Math.max(...p.vars.map(x=>x.p)));
   $('shPrice').classList.toggle('rng', !v);
-  // giá gạch = giá trước khi giảm 30% của đúng phân loại đang chọn (làm tròn lên 5.000đ: 430k → 615k, 770k → 1.100k)
-  $('shOld').innerHTML = v ? `<s>${vnd(oldOf(v.p) * sh.qty)}</s> <span class="off">-${SALE_PCT}%</span>`
-                           : `<span class="off">-${SALE_PCT}%</span>`;  // "Cả set" → "Cả set (áo ren hoa + chân váy lụa)" để khách biết set gồm những gì
+  // giá gạch = giá trước khi giảm (% của mẫu) của đúng phân loại đang chọn, làm tròn lên 5.000đ
+  const vOld = v && oldOf(v.p, pctOf(sh.code));
+  $('shOld').innerHTML = v ? `<s>${vnd(vOld * sh.qty)}</s> <span class="off">-${offPct(v.p, vOld)}%</span>`
+                           : `<span class="off">-${offOf(sh.code)}%</span>`;  // "Cả set" → "Cả set (áo ren hoa + chân váy lụa)" để khách biết set gồm những gì
   const ao = p.vars.find(x => x.id === 'ao'), vay = p.vars.find(x => x.id === 'vay');
   const vName = v && v.id === 'set' && ao && vay ? `${v.n} (${ao.n.toLowerCase()} + ${vay.n.toLowerCase()})` : v && v.n;
   $('shSel').textContent = [vName, sh.color, sh.size].filter(Boolean).join(' · ') || 'Chọn phân loại & size';
