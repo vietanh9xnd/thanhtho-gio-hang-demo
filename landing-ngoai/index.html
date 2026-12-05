@@ -805,7 +805,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const minPrice = p => Math.min(...p.vars.map(v => v.p));
 // % giảm mỗi mẫu cố định trong 25–40% theo số mã (TT033 → 32%); muốn đặt tay thì thêm "giam": 35 vào dữ liệu mẫu.
 // Giá gạch tính từ % này (làm tròn lên 5.000đ) → trang sản phẩm, cửa hàng, bảng chọn đều cùng 1 con số.
-const pctOf = c => { const p = PRODUCTS[c], g = parseInt(p && p.giam, 10); return g >= 1 && g <= 90 ? g : 25 + ((parseInt(String(c).replace(/D/g, ''), 10) || 0) * 7) % 16; };
+const pctOf = c => { const p = PRODUCTS[c], g = parseInt(p && p.giam, 10); return g >= 1 && g <= 90 ? g : 25 + ((parseInt(String(c).replace(/[^0-9]/g, ''), 10) || 0) * 7) % 16; };
 const oldOf = (price, pct) => Math.ceil(price / (1 - pct / 100) / 5000) * 5000;
 const offPct = (price, old) => Math.round((1 - price / old) * 100);
 Object.keys(PRODUCTS).forEach(c => { const p = PRODUCTS[c]; p.old = oldOf(p.show || minPrice(p), pctOf(c)); });
