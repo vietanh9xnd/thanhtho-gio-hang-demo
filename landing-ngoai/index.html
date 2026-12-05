@@ -224,6 +224,8 @@ input,textarea{font:inherit}
 .shop{display:flex;align-items:center;gap:12px}
 .shop .av{width:52px;height:52px;flex-basis:52px;border:1px solid var(--line)}
 .shop .sn{font-weight:700;font-size:15px}
+.shop .sh-go{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.shop .sh-arr{color:var(--muted);font-weight:400}
 .shop .ol{font-size:12px;color:var(--muted);margin-top:2px}
 .shop .ol i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px}
 .shop .hl{margin-left:auto;border:1px solid var(--brand);color:var(--brand);padding:5px 10px;border-radius:4px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
@@ -1037,8 +1039,8 @@ function renderPage(){
     </div>` : ''}
     <div class="block">
       <div class="shop">
-        <img class="av" src="${esc(SHOP.anh)}" alt="">
-        <div><div class="sn">${esc(SHOP.ten)}</div><div class="ol"><i></i>Đang hoạt động · ★ ${esc(SHOP.diem)}</div></div>
+        <button class="sh-go" data-go="${SHOP_PG}" aria-label="Xem trang cửa hàng"><img class="av" src="${esc(SHOP.anh)}" alt="">
+        <div><div class="sn">${esc(SHOP.ten)} <span class="sh-arr">›</span></div><div class="ol"><i></i>Đang hoạt động · ★ ${esc(SHOP.diem)}</div></div></button>
         ${TEL ? `<a class="hl" href="tel:${TEL}">Gọi shop</a>` : ''}
       </div>
       <div class="stats">${SHOP.so.map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('')}</div>
