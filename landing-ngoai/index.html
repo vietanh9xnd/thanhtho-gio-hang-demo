@@ -1981,8 +1981,14 @@ document.addEventListener('click', e => { const a = e.target.closest('#msgBtn, .
 document.addEventListener('click', e => {
   if (!e.target.closest('.fb-follow')) return;
   const ua = navigator.userAgent, inFb = /FBAN|FBAV|FB_IAB|Instagram/i.test(ua), url = 'https://www.facebook.com/thanhtho.clothings';
-  if (/Android/i.test(ua) && !inFb) { e.preventDefault(); location.href = `intent://page/${FB_PAGE_ID}#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=${encodeURIComponent(url)};end`; }
-  else if (!/iPhone|iPad|iPod|Android/i.test(ua)) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
+  // trong app Facebook, mở facebook.com trong trình duyệt nhúng bị "Không tìm thấy trang" → mở trang fanpage gốc của app bằng fb://
+  const go = link => { e.preventDefault(); let left = false; const gone = () => { left = true; };
+    document.addEventListener('visibilitychange', gone, {once: true}); window.addEventListener('pagehide', gone, {once: true});
+    location.href = link; setTimeout(() => { if (!left && !document.hidden) location.href = url; }, 1500); };
+  const ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
+  if (inFb && ios) go(`fb://profile/${FB_PAGE_ID}`);
+  else if (and) go(inFb ? 'fb://facewebmodal/f?href=' + encodeURIComponent(url) : `intent://facewebmodal/f?href=${encodeURIComponent(url)}#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=${encodeURIComponent(url)};end`);
+  else if (!ios) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
 });
 function openMsg(e){
   const ua = navigator.userAgent, inFb = /FBAN|FBAV|FB_IAB|Instagram/i.test(ua);
