@@ -614,6 +614,8 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .scard .pr s{color:#b5aca5;font-size:11px}
 .scard .mt{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .scard .mt .star{color:var(--star)}
+.pc .mt{display:flex;justify-content:space-between;gap:4px;font-size:11px;color:var(--muted);margin:2px 0 1px;white-space:nowrap}
+.pc .mt .star{color:var(--star)}
 .scard .qa{margin-top:auto;border:1px solid var(--brand);color:var(--brand);border-radius:8px;height:32px;font-size:12.5px;font-weight:700}
 .scard .qa:active{background:var(--brand-soft)}
 .sh-empty{text-align:center;padding:40px 20px;color:var(--muted)}
@@ -1058,6 +1060,7 @@ function renderPage(){
           <div class="in">
             <button data-go="${c}" class="n" style="text-align:left">${esc(o.name)}</button>
             <div class="p">từ ${vnd(minPrice(o))}</div>
+            <div class="mt"><span><span class="star">★</span> ${esc((o.rating || {diem: '4.9'}).diem)}</span><span>Đã bán ${esc(SOLD(o))}</span></div>
             <div class="link">thanhthoclothing.top/${c}</div>
             <button class="add" data-quick="${c}">+ Thêm vào giỏ</button>
           </div>
