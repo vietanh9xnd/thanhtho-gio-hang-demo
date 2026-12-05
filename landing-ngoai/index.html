@@ -1567,7 +1567,7 @@ async function placeOrder(){
     toast('!', 'Bạn điền giúp shop phần còn thiếu nhé'); return;
   }
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
-  const btn0 = $('placeOrder'); if (btn0 && !editing) { btn0.disabled = true; btn0.textContent = 'Đang gửi đơn…'; }   // báo ngay khi bấm
+  const btn0 = $('placeOrder'); if (btn0 && !editing) { btn0.disabled = true; btn0.textContent = 'Đang tạo đơn, bạn đợi chút nhé…'; }   // báo ngay khi bấm
   // mã mẫu mã kho: thường đã tải sẵn lúc mở màn đặt hàng; mạng chậm thì chờ tối đa 3 giây (Worker vẫn tự nối lại theo tên/size)
   if (WORKER_URL && cart.some(i => PRODUCTS[i.code] && !partsOk(i))) { ordering = true; try { await Promise.race([fillParts(cart), new Promise(r => setTimeout(r, 3000))]); } finally { ordering = false; } }
   const t = totals(), body = payload(f), btn = $('placeOrder');
@@ -1575,13 +1575,12 @@ async function placeOrder(){
   let orderId = '', rec = null;
   if (WORKER_URL) {
     ordering = true; clearTimeout(draftTimer);
-    btn.disabled = true; btn.textContent = 'Đang gửi đơn…';
+    btn.disabled = true; btn.textContent = 'Đang tạo đơn, bạn đợi chút nhé…';
     const old = $('ordErr'); if (old) old.remove();
     // chờ lượt lưu nháp đang chạy (nếu có) để lấy đúng mã đơn nháp (tối đa 2 giây)
     for (let k = 0; draftBusy && k < 20; k++) await new Promise(r => setTimeout(r, 100));
-    const slow = setTimeout(() => { if (ordering) btn.textContent = 'Đang tạo đơn, bạn đợi chút nhé…'; }, 5000);
     try {
-      const r = await post('/dat-hang', body).finally(() => clearTimeout(slow)); orderId = r.order_id;
+      const r = await post('/dat-hang', body); orderId = r.order_id;
       rec = {id: orderId, at: Date.now(), ts: r.ts, sua: r.sua, items: JSON.parse(JSON.stringify(cart)),
         form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship,
         tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null};
