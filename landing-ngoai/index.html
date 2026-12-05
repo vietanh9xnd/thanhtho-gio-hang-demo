@@ -1532,6 +1532,41 @@ async function post(path, body, keepalive){
   if (!j.ok) throw new Error(j.error || 'Lỗi gửi đơn');
   return j;
 }
+// Đặt đơn: Worker trả từng dòng JSON. Dòng 1 = kết quả (POS chậm thì mã tạm W…); POS tạo xong sau đó → dòng {pos: "<mã POS>"} → onPos
+async function postOrder(path, body, onPos){
+  const r = await fetch(WORKER_URL.replace(/\/$/, '') + path + '?luong=1', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const rd = r.body && r.body.getReader ? r.body.getReader() : null;
+  if (!rd) { const lines = (await r.text()).split('\n').filter(s => s.trim()); return finish(lines[0], lines.slice(1)); }
+  const dec = new TextDecoder(); let buf = '';
+  for (;;) {                                               // đọc tới hết dòng 1
+    const {done, value} = await rd.read();
+    if (value) buf += dec.decode(value, {stream: true});
+    const k = buf.indexOf('\n');
+    if (k >= 0 || done) {
+      const first = k >= 0 ? buf.slice(0, k) : buf; buf = k >= 0 ? buf.slice(k + 1) : '';
+      const j = finish(first, []);
+      if (!done) (async () => {                            // đọc tiếp phía sau (khách đang xem màn đặt thành công)
+        try { for (;;) { const x = await rd.read(); if (x.value) buf += dec.decode(x.value, {stream: true});
+          let m; while ((m = buf.indexOf('\n')) >= 0) { const s = buf.slice(0, m).trim(); buf = buf.slice(m + 1); if (s) { const o = JSON.parse(s); if (o.pos) onPos(String(o.pos)); } }
+          if (x.done) break; } } catch (e) {}
+      })();
+      return j;
+    }
+  }
+  function finish(first, rest){
+    let j; try { j = JSON.parse(first); } catch (e) { j = {ok:false, error:'HTTP ' + r.status}; }
+    if (!j.ok) throw new Error(j.error || 'Lỗi gửi đơn');
+    rest.forEach(s => { try { const o = JSON.parse(s); if (o.pos) onPos(String(o.pos)); } catch (e) {} });
+    return j;
+  }
+}
+// đơn mã tạm W… đã lên POS: lưu mã POS, hiện ngay trên thẻ đơn (nội dung chuyển khoản vẫn giữ TTDW…)
+function setPos(id, pid){
+  const list = loadOrders(), o = list.find(x => x.id === id);
+  if (o) { o.pos = pid; saveOrders(list); }
+  document.querySelectorAll('[data-pos]').forEach(el => { if (el.dataset.pos === id) el.innerHTML = posTag(pid); });
+}
+function posTag(pid){ return pid ? ` <span class="tag">· mã POS #${esc(pid)}</span>` : ''; }
 
 /* ----- ĐƠN NHÁP: khách gõ SĐT hợp lệ → gửi Worker giữ lại; quá 15 phút chưa xác nhận Worker mới tạo đơn nháp ----- */
 let draftTimer = 0, draftBusy = false, draftAgain = false, lastDraft = '', ordering = false;
@@ -1580,10 +1615,12 @@ async function placeOrder(){
     // chờ lượt lưu nháp đang chạy (nếu có) để lấy đúng mã đơn nháp (tối đa 2 giây)
     for (let k = 0; draftBusy && k < 20; k++) await new Promise(r => setTimeout(r, 100));
     try {
-      const r = await post('/dat-hang', body); orderId = r.order_id;
+      let early = '';                                      // mã POS về trước khi kịp lưu đơn (hiếm)
+      const r = await postOrder('/dat-hang', body, pid => { if (rec) setPos(rec.id, pid); else early = pid; }); orderId = r.order_id;
       rec = {id: orderId, at: Date.now(), ts: r.ts, sua: r.sua, items: JSON.parse(JSON.stringify(cart)),
         form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship,
         tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null};
+      if (early) rec.pos = early;
       saveOrders([rec].concat(loadOrders()));
       // sự kiện quảng cáo đang tối ưu (giống Webcake): giá trị = tổng tiền thật của đơn
       track('CompleteRegistration', rec.total, trackItems(cart), 'dh' + orderId);
@@ -1874,7 +1911,7 @@ const when = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); 
 function ordCard(o, extra){
   const fm = o.form || {};
   return `<div class="ord-card">
-      <h4><span>Đơn #${esc(o.id)}${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
+      <h4><span>Đơn #${esc(o.id)}<span data-pos="${esc(o.id)}">${posTag(o.pos)}</span>${o.edited ? ' <span class="tag">· đã sửa</span>' : ''}</span><small>${when(o.at)}</small></h4>
       <div class="mini ord-items">${(o.items || []).map(ordLine).join('')}</div>
       ${ordPay(o)}
       <div class="meta"><div><span>Tên người nhận:</span> <b>${esc(fm.full_name || '')}</b></div><div><span>Số điện thoại:</span> <b>${esc(fm.phone_number || '')}</b></div><div><span>Địa chỉ nhận:</span> <b>${esc(o.address || '')}</b></div>${fm.note ? `<div><span>Ghi chú:</span> <b>${esc(fm.note)}</b></div>` : ''}</div>
