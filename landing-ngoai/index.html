@@ -230,9 +230,7 @@ input,textarea{font:inherit}
 .shop .sh-arr{color:var(--muted);font-weight:400}
 .shop .ol{font-size:12px;color:var(--muted);margin-top:2px}
 .shop .ol i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px}
-.shop .sh-acts{margin-left:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch}
-.shop .sh-acts .fb-follow{justify-content:center}
-.shop .hl{text-align:center;border:1px solid var(--brand);color:var(--brand);padding:5px 10px;border-radius:4px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.shop .hl{margin-left:auto;border:1px solid var(--brand);color:var(--brand);padding:5px 10px;border-radius:4px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-top:1px solid var(--line);padding-top:10px;text-align:center}
 .stats b{display:block;color:var(--brand);font-size:15px}
 .stats span{font-size:11px;color:var(--muted);line-height:1.25;display:block}
@@ -590,10 +588,6 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 .sh-hero{background:linear-gradient(160deg,#2b2420 0%,#4a3a2e 100%);color:#f6ece2;padding:18px 16px 16px}
 .sh-hero .top{display:flex;align-items:center;gap:12px}
 .sh-hero .av{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:0 0 56px;border:2px solid #c9a27e;background:#4a3a2e}
-.fb-follow{display:inline-flex;align-items:center;gap:4px;flex:none;background:#1877f2;color:#fff;border-radius:999px;padding:5px 11px 5px 7px;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap}
-.fb-follow svg{width:16px;height:16px;fill:#fff}
-.fb-follow:active{background:#1462c9}
-.sh-hero .top .fb-follow{margin-top:7px}
 .sh-hero h1{font-size:17px;letter-spacing:.5px;line-height:1.25}
 .sh-hero .sub{font-size:12px;color:#d9c6b3;margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
 .sh-hero .sub .star{color:var(--star)}
@@ -979,7 +973,7 @@ function renderShop(){
   $('page').innerHTML = `
     <section class="sh-hero">
       <div class="top"><img class="av" src="${esc(SHOP.anh)}" alt=""><div><h1>${esc(SHOP.ten)}</h1>
-        <div class="sub"><span><span class="star">★</span> ${esc(SHOP.diem)}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div><a class="fb-follow" href="https://www.facebook.com/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.87.25-1.46 1.5-1.46h1.6V4.45A21 21 0 0 0 14.3 4.3c-2.3 0-3.8 1.4-3.8 3.95v2.25H7.9v3h2.6V21z"/></svg>Theo dõi</a></div></div>
+        <div class="sub"><span><span class="star">★</span> ${esc(SHOP.diem)}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div></div>
       <div class="sh-perks"><div><b>Freeship</b>đơn từ ${FREE_SHIP_MIN / 1000}K</div><div><b>COD</b>kiểm tra hàng</div><div><b>Đổi trả</b>trong 3 ngày</div></div>
     </section>
     <div class="sh-tools">
@@ -1056,7 +1050,7 @@ function renderPage(){
       <div class="shop">
         <button class="sh-go" data-go="${SHOP_PG}" aria-label="Xem trang cửa hàng"><img class="av" src="${esc(SHOP.anh)}" alt="">
         <div><div class="sn">${esc(SHOP.ten)} <span class="sh-arr">›</span></div><div class="ol"><i></i>Đang hoạt động · ★ ${esc(SHOP.diem)}</div></div></button>
-        <span class="sh-acts"><a class="fb-follow" href="https://www.facebook.com/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.87.25-1.46 1.5-1.46h1.6V4.45A21 21 0 0 0 14.3 4.3c-2.3 0-3.8 1.4-3.8 3.95v2.25H7.9v3h2.6V21z"/></svg>Theo dõi</a>${TEL ? `<a class="hl" href="tel:${TEL}">Gọi shop</a>` : ''}</span>
+        ${TEL ? `<a class="hl" href="tel:${TEL}">Gọi shop</a>` : ''}
       </div>
       <div class="stats">${SHOP.so.map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('')}</div>
     </div>
@@ -1977,21 +1971,6 @@ const FB_PAGE_ID = '801559076711302', M_ME = 'https://m.me/thanhtho.clothings';
 const MSG_BTN = '<a class="msg-shop" href="https://m.me/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.08.36-.09.53-.04.91.25 1.88.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6 7.46l-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.18-.69-.63l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75a.6.6 0 0 0 .72 0l3.16-2.4c.42-.32.97.18.69.63z"/></svg>Nhắn tin cho shop</a>';
 // mọi nút nhắn tin (thanh dưới, nút "Nhắn tin cho shop" trong thông báo lỗi) mở Messenger cùng một cách
 document.addEventListener('click', e => { const a = e.target.closest('#msgBtn, .msg-shop'); if (a) openMsg(e); });
-// mã HỒ SƠ của fanpage (Trang kiểu mới) – khác FB_PAGE_ID dùng cho Messenger; lấy từ link chia sẻ fanpage người dùng gửi 05/12/2026
-const FB_PROFILE_ID = '100054619531870', FB_SHARE = 'https://www.facebook.com/share/1ABy5pKHxR/';
-// nút Theo dõi: mở fanpage (khách bấm "Theo dõi" trên Facebook – web không tự follow hộ được)
-document.addEventListener('click', e => {
-  if (!e.target.closest('.fb-follow')) return;
-  const ua = navigator.userAgent, inFb = /FBAN|FBAV|FB_IAB|Instagram/i.test(ua), url = 'https://www.facebook.com/thanhtho.clothings';
-  // trong app Facebook, mở facebook.com trong trình duyệt nhúng bị "Không tìm thấy trang" → mở trang fanpage gốc của app bằng fb://
-  const go = link => { e.preventDefault(); let left = false; const gone = () => { left = true; };
-    document.addEventListener('visibilitychange', gone, {once: true}); window.addEventListener('pagehide', gone, {once: true});
-    location.href = link; setTimeout(() => { if (!left && !document.hidden) location.href = inFb ? FB_SHARE : url; }, 1500); };
-  const ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
-  if (inFb) go(`fb://profile/${FB_PROFILE_ID}`);
-  else if (and) go(`intent://facewebmodal/f?href=${encodeURIComponent(url)}#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=${encodeURIComponent(url)};end`);
-  else if (!ios) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
-});
 function openMsg(e){
   const ua = navigator.userAgent, inFb = /FBAN|FBAV|FB_IAB|Instagram/i.test(ua);
   if (/Android/i.test(ua) && !inFb) {
