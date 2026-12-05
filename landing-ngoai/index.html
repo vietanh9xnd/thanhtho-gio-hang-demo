@@ -722,6 +722,26 @@ html.locked body{position:fixed;left:0;right:0;width:100%}
 <script type="application/json" id="thanh-toan">
 {"bat": true, "ngan_hang": "MB", "so_tk": "0916180193", "chu_tk": "DANG VIET ANH", "giam": 400000}
 </script>
+
+<!-- ===== THÔNG TIN SHOP: tên, điểm, hotline, ảnh đại diện, chính sách. Bot fanpage cũng đọc khối này.
+     Đúng cú pháp JSON: nháy kép "…", không dấu phẩy sau mục cuối, trong câu có dấu " thì viết \".
+     Khối lỗi → trang vẫn chạy nhưng ẩn khung chính sách (xem lỗi trong Console). ===== -->
+<script type="application/json" id="shop">
+{
+  "ten": "THANH THỎ - Clothing",
+  "diem": "4.9",
+  "hotline": "0967.655.775",
+  "anh": "img/shop-avatar.webp",
+  "chinh_sach": [
+    "Khách hàng vui lòng quay lại video bóc mở hàng để được xử lý khiếu nại.",
+    "Thời gian: 3 ngày kể từ ngày nhận sản phẩm.",
+    "Tình trạng sản phẩm: nguyên tem, mác, nhãn, chưa giặt, không mùi (nước hoa, cơ thể), chưa chỉnh sửa.",
+    "Chi phí: miễn phí nếu lỗi do nhà sản xuất; khách chịu phí ship nếu đổi theo nhu cầu (size/màu).",
+    "Không áp dụng trả hàng lấy tiền mặt dưới mọi hình thức. Không hoàn tiền thừa khi sản phẩm đổi có giá trị thấp hơn.",
+    "Mỗi sản phẩm trên hoá đơn chỉ được đổi 01 lần."
+  ]
+}
+</script>
 <script>
 /* ===== DỮ LIỆU SẢN PHẨM: sửa trong khối <script id="san-pham"> ở trên ===== */
 const PRODUCTS = JSON.parse(document.getElementById('san-pham').textContent);
@@ -760,18 +780,21 @@ const SOLD = p => {
   const i = order.findIndex(c => PRODUCTS[c] === p), luot = i < 0 ? 0 : Math.max(0, Math.ceil((2 * NGAY() - i) / order.length));
   return (parseFloat(m[1]) + 0.1 * luot).toFixed(1) + m[2];
 };
-const SHOP = {
-  ten: 'THANH THỎ - Clothing', diem: '4.9', hotline: '0967.655.775',
-  anh: 'img/shop-avatar.webp',
-  so: [['92%', 'Xuất kho trong 24 giờ'], ['99%', 'Phản hồi trong 12 giờ'], ['189', 'Sản phẩm'], [DA_BAN(), 'Đã bán']],
-  chinh_sach: [
-    'Khách hàng vui lòng quay lại video bóc mở hàng để được xử lý khiếu nại.',
-    'Thời gian: 3 ngày kể từ ngày nhận sản phẩm.',
-    'Tình trạng sản phẩm: nguyên tem, mác, nhãn, chưa giặt, không mùi (nước hoa, cơ thể), chưa chỉnh sửa.',
-    'Chi phí: miễn phí nếu lỗi do nhà sản xuất; khách chịu phí ship nếu đổi theo nhu cầu (size/màu).',
-    'Không áp dụng trả hàng lấy tiền mặt dưới mọi hình thức. Không hoàn tiền thừa khi sản phẩm đổi có giá trị thấp hơn.',
-    'Mỗi sản phẩm trên hoá đơn chỉ được đổi 01 lần.']
-};
+/* Thông tin shop: sửa trong khối <script id="shop"> ở trên. Khối lỗi JSON → không làm hỏng trang, chỉ ẩn chính sách/hotline. */
+const SHOP = (() => {
+  let d = {};
+  try { d = JSON.parse(document.getElementById('shop').textContent) || {}; }
+  catch (e) { console.error('Khối <script id="shop"> sai cú pháp JSON – đang ẩn chính sách/hotline', e); }
+  const s = v => typeof v === 'string' ? v : '';
+  return {
+    ten: s(d.ten) || 'THANH THỎ', diem: s(d.diem) || '5.0', hotline: s(d.hotline),
+    anh: s(d.anh) || 'img/shop-avatar.webp',
+    chinh_sach: Array.isArray(d.chinh_sach) ? d.chinh_sach.filter(x => typeof x === 'string') : [],
+    // Số liệu tự tính theo ngày – để trong code
+    so: [['92%', 'Xuất kho trong 24 giờ'], ['99%', 'Phản hồi trong 12 giờ'], ['189', 'Sản phẩm'], [DA_BAN(), 'Đã bán']]
+  };
+})();
+const TEL = SHOP.hotline.replace(/\D/g, '');
 
 /* ===== TIỆN ÍCH ===== */
 const $ = id => document.getElementById(id);
@@ -931,8 +954,8 @@ function renderShop(){
   const all = SHOWN, cnt = k => k === 'all' ? all.length : all.filter(c => catsOf(c).includes(k)).length;
   $('page').innerHTML = `
     <section class="sh-hero">
-      <div class="top"><img class="av" src="${SHOP.anh}" alt=""><div><h1>${esc(SHOP.ten)}</h1>
-        <div class="sub"><span><span class="star">★</span> ${SHOP.diem}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div></div>
+      <div class="top"><img class="av" src="${esc(SHOP.anh)}" alt=""><div><h1>${esc(SHOP.ten)}</h1>
+        <div class="sub"><span><span class="star">★</span> ${esc(SHOP.diem)}/5</span><span>${all.length} mẫu đang bán chạy</span><span>Đã bán ${esc((SHOP.so.find(x => /bán/.test(x[1])) || ['58.3k'])[0])}</span></div></div></div>
       <div class="sh-perks"><div><b>Freeship</b>đơn từ ${FREE_SHIP_MIN / 1000}K</div><div><b>COD</b>kiểm tra hàng</div><div><b>Đổi trả</b>trong 3 ngày</div></div>
     </section>
     <div class="sh-tools">
@@ -1007,9 +1030,9 @@ function renderPage(){
     </div>` : ''}
     <div class="block">
       <div class="shop">
-        <img class="av" src="${SHOP.anh}" alt="">
-        <div><div class="sn">${esc(SHOP.ten)}</div><div class="ol"><i></i>Đang hoạt động · ★ ${SHOP.diem}</div></div>
-        <a class="hl" href="tel:${SHOP.hotline.replace(/\D/g,'')}">Gọi shop</a>
+        <img class="av" src="${esc(SHOP.anh)}" alt="">
+        <div><div class="sn">${esc(SHOP.ten)}</div><div class="ol"><i></i>Đang hoạt động · ★ ${esc(SHOP.diem)}</div></div>
+        ${TEL ? `<a class="hl" href="tel:${TEL}">Gọi shop</a>` : ''}
       </div>
       <div class="stats">${SHOP.so.map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('')}</div>
     </div>
@@ -1022,11 +1045,11 @@ function renderPage(){
       </div>
       <button class="more" id="descMore">Xem thêm ⌄</button>
     </div>
-    <div class="block pol">
+    ${SHOP.chinh_sach.length ? `<div class="block pol">
       <div class="sec-title">✍️ Chính sách của shop</div>
       <ul>${SHOP.chinh_sach.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
-      <p style="margin-top:8px;font-size:13px">Hotline: <a href="tel:${SHOP.hotline.replace(/\D/g,'')}" style="color:var(--brand);font-weight:700">${SHOP.hotline}</a></p>
-    </div>
+      ${TEL ? `<p style="margin-top:8px;font-size:13px">Hotline: <a href="tel:${TEL}" style="color:var(--brand);font-weight:700">${esc(SHOP.hotline)}</a></p>` : ''}
+    </div>` : ''}
     <div class="block">
       <div class="sec-title">Sản phẩm khác của shop <button class="all" data-go="${SHOP_PG}">Xem tất cả ›</button></div>
       <div class="pager" id="oth">${Array.from({length: Math.ceil(others.length / 6)}, (_, k) => others.slice(k * 6, k * 6 + 6)).map(pg => `<div class="grid">${pg.map(c => { const o = PRODUCTS[c]; return `
