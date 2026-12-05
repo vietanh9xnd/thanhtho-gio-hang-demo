@@ -1977,6 +1977,8 @@ const FB_PAGE_ID = '801559076711302', M_ME = 'https://m.me/thanhtho.clothings';
 const MSG_BTN = '<a class="msg-shop" href="https://m.me/thanhtho.clothings" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.08.36-.09.53-.04.91.25 1.88.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6 7.46l-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.18-.69-.63l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75a.6.6 0 0 0 .72 0l3.16-2.4c.42-.32.97.18.69.63z"/></svg>Nhắn tin cho shop</a>';
 // mọi nút nhắn tin (thanh dưới, nút "Nhắn tin cho shop" trong thông báo lỗi) mở Messenger cùng một cách
 document.addEventListener('click', e => { const a = e.target.closest('#msgBtn, .msg-shop'); if (a) openMsg(e); });
+// mã HỒ SƠ của fanpage (Trang kiểu mới) – khác FB_PAGE_ID dùng cho Messenger; lấy từ link chia sẻ fanpage người dùng gửi 05/12/2026
+const FB_PROFILE_ID = '100054619531870', FB_SHARE = 'https://www.facebook.com/share/1ABy5pKHxR/';
 // nút Theo dõi: mở fanpage (khách bấm "Theo dõi" trên Facebook – web không tự follow hộ được)
 document.addEventListener('click', e => {
   if (!e.target.closest('.fb-follow')) return;
@@ -1984,10 +1986,10 @@ document.addEventListener('click', e => {
   // trong app Facebook, mở facebook.com trong trình duyệt nhúng bị "Không tìm thấy trang" → mở trang fanpage gốc của app bằng fb://
   const go = link => { e.preventDefault(); let left = false; const gone = () => { left = true; };
     document.addEventListener('visibilitychange', gone, {once: true}); window.addEventListener('pagehide', gone, {once: true});
-    location.href = link; setTimeout(() => { if (!left && !document.hidden) location.href = url; }, 1500); };
+    location.href = link; setTimeout(() => { if (!left && !document.hidden) location.href = inFb ? FB_SHARE : url; }, 1500); };
   const ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
-  if (inFb && ios) go(`fb://profile/${FB_PAGE_ID}`);
-  else if (and) go(inFb ? 'fb://facewebmodal/f?href=' + encodeURIComponent(url) : `intent://facewebmodal/f?href=${encodeURIComponent(url)}#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=${encodeURIComponent(url)};end`);
+  if (inFb) go(`fb://profile/${FB_PROFILE_ID}`);
+  else if (and) go(`intent://facewebmodal/f?href=${encodeURIComponent(url)}#Intent;scheme=fb;package=com.facebook.katana;S.browser_fallback_url=${encodeURIComponent(url)};end`);
   else if (!ios) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
 });
 function openMsg(e){
