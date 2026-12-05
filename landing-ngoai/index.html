@@ -1427,7 +1427,10 @@ function renderCart(){
       <div class="form mini"><h3>Sản phẩm (${t.count})</h3>${cart.map((i, idx) => { const {p, v, total} = lineInfo(i); return `<div class="pk"><img src="${IMG(colorImgs(p, i.color)[0])}" alt=""><div class="n"><div>${esc(lineName(p, v))}</div><small>${[i.color, 'Size ' + i.size].filter(Boolean).map(esc).join(' · ')}</small></div><div class="rt"><b>${vnd(total)}</b><div class="ctl"><div class="step"><button type="button" data-cdec="${idx}" ${i.qty<=1?'disabled':''} aria-label="Giảm">−</button><span>${i.qty}</span><button type="button" data-cinc="${idx}" ${i.qty>=10?'disabled':''} aria-label="Tăng">+</button></div>${editing && cart.length < 2 ? '' : `<button type="button" class="rm2" data-crm="${idx}" aria-label="Xóa sản phẩm này">Xóa</button>`}</div></div></div>`; }).join('')}</div>`;
     const coSum = () => { const t2 = totals();
       sum.innerHTML = sumHtml(t2, `<button class="btn" id="placeOrder">${editing ? 'Cập nhật đơn' : 'Xác nhận đặt hàng'} · ${vnd(t2.total)}</button>`);
-      $('placeOrder').onclick = placeOrder; if (editing) editTick(); };
+      $('placeOrder').onclick = placeOrder;
+      // đang gõ (bàn phím mở) mà bấm nút: không để ô nhập mất focus trước → trang không nhảy, lần bấm đầu ăn luôn
+      $('placeOrder').addEventListener('mousedown', e => e.preventDefault());
+      if (editing) editTick(); };
     coSum();
     // đổi cách thanh toán → tính lại tổng tiền (không vẽ lại cả form)
     body.querySelectorAll('input[name="tt"]').forEach(r => r.onchange = () => {
@@ -1439,6 +1442,7 @@ function renderCart(){
     $('coForm').addEventListener('change', () => queueDraft(300));
     fillAddr(d);
     $('placeOrder').onclick = placeOrder;
+    if (WORKER_URL && !editing) fillParts(cart).catch(() => {});      // tải sẵn mã kho để lúc bấm xác nhận gửi đi ngay
     const coEdit = fn => () => { saveForm(); fn(); save(); renderCart(); if (cart.length) queueDraft(300); };
     body.querySelectorAll('[data-crm]').forEach(b => b.onclick = coEdit(() => cart.splice(+b.dataset.crm, 1)));
     body.querySelectorAll('[data-cdec]').forEach(b => b.onclick = coEdit(() => { const i = cart[b.dataset.cdec]; i.qty = Math.max(1, i.qty - 1); }));
@@ -1557,8 +1561,15 @@ async function placeOrder(){
   const street = (new FormData($('coForm')).get('address') || '').trim(), selOn = $('fR') && !$('fR').hidden;
   const okN = f.full_name.length >= 2, okP = PHONE_RE.test(f.phone_number), okR = addrOk(), okA = street.length >= (selOn ? 2 : 5);
   $('fN').classList.toggle('bad', !okN); $('fP').classList.toggle('bad', !okP); $('fR').classList.toggle('bad', !okR); $('fA').classList.toggle('bad', !okA);
-  if (!(okN && okP && okR && okA) || ordering) return;
-  if (WORKER_URL && cart.some(i => PRODUCTS[i.code] && !partsOk(i))) { ordering = true; try { await fillParts(cart); } finally { ordering = false; } }
+  if (ordering) return;
+  if (!(okN && okP && okR && okA)) {                     // thiếu thông tin → cuộn tới ô đầu tiên bị thiếu (trước đây bấm không thấy gì xảy ra)
+    const bad = document.querySelector('#coForm .fld.bad'); if (bad) bad.scrollIntoView({behavior: 'smooth', block: 'center'});
+    toast('!', 'Bạn điền giúp shop phần còn thiếu nhé'); return;
+  }
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  const btn0 = $('placeOrder'); if (btn0 && !editing) { btn0.disabled = true; btn0.textContent = 'Đang gửi đơn…'; }   // báo ngay khi bấm
+  // mã mẫu mã kho: thường đã tải sẵn lúc mở màn đặt hàng; mạng chậm thì chờ tối đa 3 giây (Worker vẫn tự nối lại theo tên/size)
+  if (WORKER_URL && cart.some(i => PRODUCTS[i.code] && !partsOk(i))) { ordering = true; try { await Promise.race([fillParts(cart), new Promise(r => setTimeout(r, 3000))]); } finally { ordering = false; } }
   const t = totals(), body = payload(f), btn = $('placeOrder');
   if (editing) return submitEdit(f, t, body, btn);
   let orderId = '', rec = null;
@@ -1566,10 +1577,11 @@ async function placeOrder(){
     ordering = true; clearTimeout(draftTimer);
     btn.disabled = true; btn.textContent = 'Đang gửi đơn…';
     const old = $('ordErr'); if (old) old.remove();
-    // chờ lượt lưu nháp đang chạy (nếu có) để lấy đúng mã đơn nháp
-    for (let k = 0; draftBusy && k < 40; k++) await new Promise(r => setTimeout(r, 100));
+    // chờ lượt lưu nháp đang chạy (nếu có) để lấy đúng mã đơn nháp (tối đa 2 giây)
+    for (let k = 0; draftBusy && k < 20; k++) await new Promise(r => setTimeout(r, 100));
+    const slow = setTimeout(() => { if (ordering) btn.textContent = 'Đang tạo đơn, bạn đợi chút nhé…'; }, 5000);
     try {
-      const r = await post('/dat-hang', body); orderId = r.order_id;
+      const r = await post('/dat-hang', body).finally(() => clearTimeout(slow)); orderId = r.order_id;
       rec = {id: orderId, at: Date.now(), ts: r.ts, sua: r.sua, items: JSON.parse(JSON.stringify(cart)),
         form: Object.fromEntries(new FormData($('coForm'))), address: f.address, total: r.total || t.total, count: t.count, sub: t.sub, off: t.combo.off, ship: t.ship,
         tt: r.tt === 'ck' ? 'ck' : 'cod', ck: r.ck || null};
