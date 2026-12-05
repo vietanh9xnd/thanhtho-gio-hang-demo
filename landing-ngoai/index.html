@@ -1584,7 +1584,7 @@ async function placeOrder(){
   }
   // thông tin khách điền: in đậm (đã esc từng phần)
   const B = s => '<b>' + esc(s) + '</b>';
-  const head = `Khách: ${B(f.full_name)}\nSĐT: ${B(f.phone_number)}\nĐịa chỉ: ${B(f.address)}${f.note ? '\nGhi chú: ' + B(f.note) : ''}\n\n`;
+  const head = `Tên người nhận: ${B(f.full_name)}\nSố điện thoại: ${B(f.phone_number)}\nĐịa chỉ nhận:${B(f.address)}${f.note ? '\nGhi chú: ' + B(f.note) : ''}\n\n`;
   const txt = '' +
     cart.map(i => { const {p, v, total} = lineInfo(i); return `• ${lineName(p, v)}${i.color ? ' · ' + i.color : ''} · Size ${i.size} × ${i.qty} = ${vnd(total)}`; }).join('\n') +
     `\n\nTạm tính: ${vnd(t.sub)}${t.combo.off ? '\nGiảm giá: -' + vnd(t.combo.off) : ''}\nVận chuyển: ${t.ship ? vnd(t.ship) : 'Miễn phí'}` +
